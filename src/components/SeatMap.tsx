@@ -50,7 +50,7 @@ export default function SeatMap({
                 <div key={classId} className="w-full">
                   <div className="mb-2 mt-3 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     <span className={`h-2.5 w-2.5 rounded-sm ${cls.dot}`} />
-                    {cls.label} · ₹{cls.price}
+                    {cls.label} · ${cls.price}
                   </div>
                   <div className="flex flex-col items-center gap-1.5">
                     {classRows.map((row) => {

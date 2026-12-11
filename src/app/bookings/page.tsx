@@ -184,7 +184,7 @@ function BookingCard({
                 {seat.seatId}
               </span>
             ))}
-            <span className="text-sm text-zinc-500">₹{booking.totalPrice}</span>
+            <span className="text-sm text-zinc-500">${booking.totalPrice}</span>
           </div>
         </div>
       </div>

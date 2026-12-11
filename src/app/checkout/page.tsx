@@ -9,7 +9,7 @@ import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
 
-const CONVENIENCE_FEE_PER_SEAT = 25;
+const CONVENIENCE_FEE_PER_SEAT = 2;
 
 interface ShowtimeResponse {
   movie: Movie;
@@ -151,7 +151,7 @@ export default function CheckoutPage() {
                     {seat.id} · {SEAT_CLASSES[seat.classId].label}
                   </span>
                   <span className="text-zinc-400">
-                    ₹{SEAT_CLASSES[seat.classId].price}
+                    ${SEAT_CLASSES[seat.classId].price}
                   </span>
                 </li>
               ))}
@@ -195,10 +195,10 @@ export default function CheckoutPage() {
 
           <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
             <div className="space-y-1.5 text-sm">
-              <Row label="Tickets" value={`₹${subtotal}`} />
-              <Row label="Convenience fee" value={`₹${fees}`} />
+              <Row label="Tickets" value={`$${subtotal}`} />
+              <Row label="Convenience fee" value={`$${fees}`} />
               <div className="my-2 border-t border-white/10" />
-              <Row label="Total" value={`₹${grandTotal}`} bold />
+              <Row label="Total" value={`$${grandTotal}`} bold />
             </div>
             <button
               type="button"
@@ -206,7 +206,7 @@ export default function CheckoutPage() {
               disabled={paying}
               className="mt-4 w-full rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-wait disabled:bg-rose-700"
             >
-              {paying ? "Processing…" : `Confirm booking · ₹${grandTotal}`}
+              {paying ? "Processing…" : `Confirm booking · $${grandTotal}`}
             </button>
           </div>
         </div>

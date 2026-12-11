@@ -10,7 +10,7 @@ import {
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 
-const CONVENIENCE_FEE_PER_SEAT = 25;
+const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
 
 export async function GET() {

@@ -104,14 +104,14 @@ export default function SeatSelectionClient({
                     <span>
                       {seat.id} · {SEAT_CLASSES[seat.classId].label}
                     </span>
-                    <span>₹{SEAT_CLASSES[seat.classId].price}</span>
+                    <span>${SEAT_CLASSES[seat.classId].price}</span>
                   </li>
                 ))}
               </ul>
             )}
             <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
               <span className="text-sm text-zinc-400">Total</span>
-              <span className="text-lg font-bold text-white">₹{total}</span>
+              <span className="text-lg font-bold text-white">${total}</span>
             </div>
             <button
               type="button"

@@ -4,7 +4,7 @@ export const SEAT_CLASSES: Record<SeatClassId, SeatClass> = {
   classic: {
     id: "classic",
     label: "Classic",
-    price: 180,
+    price: 12,
     dot: "bg-slate-500",
     selectedBg: "bg-sky-400 text-neutral-950",
     mutedBg: "bg-slate-600/40 text-zinc-300 hover:bg-slate-500/60",
@@ -14,7 +14,7 @@ export const SEAT_CLASSES: Record<SeatClassId, SeatClass> = {
   premium: {
     id: "premium",
     label: "Premium",
-    price: 280,
+    price: 17,
     dot: "bg-amber-500",
     selectedBg: "bg-amber-400 text-neutral-950",
     mutedBg: "bg-amber-700/40 text-amber-100 hover:bg-amber-600/60",
@@ -24,7 +24,7 @@ export const SEAT_CLASSES: Record<SeatClassId, SeatClass> = {
   recliner: {
     id: "recliner",
     label: "Recliner",
-    price: 450,
+    price: 23,
     dot: "bg-rose-500",
     selectedBg: "bg-rose-400 text-neutral-950",
     mutedBg: "bg-rose-700/40 text-rose-100 hover:bg-rose-600/60",

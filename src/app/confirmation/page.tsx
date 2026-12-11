@@ -119,7 +119,7 @@ function ConfirmationContent() {
             <p className="mt-3 text-sm text-zinc-500">
               Paid:{" "}
               <span className="font-semibold text-zinc-200">
-                ₹{booking.totalPrice}
+                ${booking.totalPrice}
               </span>
             </p>
           </div>
