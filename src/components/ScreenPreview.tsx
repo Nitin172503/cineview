@@ -343,18 +343,22 @@ export default function ScreenPreview({
         <rect x="364" y="206" width="36" height="34" rx="4" fill="#09090b" />
       </svg>
 
-      <div className="flex items-center justify-between border-t border-white/10 bg-neutral-900 px-4 py-2.5 text-xs">
+      <div className="flex flex-col gap-2 border-t border-white/10 bg-neutral-900 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <span className={`h-2 w-2 rounded-full ${cls.dot}`} />
+          <span className={`h-2 w-2 shrink-0 rounded-full ${cls.dot}`} />
           <span className="font-semibold text-zinc-200">{seat.id}</span>
           <span className="text-zinc-500">{cls.label}</span>
         </div>
-        <div className="flex items-center gap-3 text-zinc-400">
-          <span>{distanceLabel}</span>
-          <span className="text-zinc-600">·</span>
-          <span>{tiltLabel}</span>
-          <span className="text-zinc-600">·</span>
-          <span>{angleLabel}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-400">
+          <span className="whitespace-nowrap">{distanceLabel}</span>
+          <span className="whitespace-nowrap">
+            <span className="text-zinc-600">· </span>
+            {tiltLabel}
+          </span>
+          <span className="whitespace-nowrap">
+            <span className="text-zinc-600">· </span>
+            {angleLabel}
+          </span>
         </div>
       </div>
     </div>

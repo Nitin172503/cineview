@@ -1,5 +1,6 @@
 import Link from "next/link";
 import UserMenu from "@/components/UserMenu";
+import MobileNavMenu from "@/components/MobileNavMenu";
 
 export default function Header() {
   return (
@@ -23,6 +24,7 @@ export default function Header() {
             </Link>
             <span className="cursor-default text-zinc-600">Offers</span>
           </nav>
+          <MobileNavMenu />
           <UserMenu />
         </div>
       </div>

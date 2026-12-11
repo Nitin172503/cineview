@@ -68,7 +68,7 @@ export default function SeatSelectionClient({
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="rounded-2xl border border-white/10 bg-neutral-950/60 p-6">
+        <div className="min-w-0 rounded-2xl border border-white/10 bg-neutral-950/60 p-6">
           <SeatMap
             seats={seats}
             selectedIds={selectedIds}
