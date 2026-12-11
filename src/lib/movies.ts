@@ -1,14 +1,32 @@
 import { Movie } from "./types";
 
+const DAYS_OF_SHOWTIMES = 3;
+
+// Dates computed fresh each time this module is loaded (server start /
+// build) relative to "now", rather than a calendar day frozen in source
+// that goes stale -- and all in the past -- the moment time moves on.
+function dateOffsetISO(daysFromToday: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + daysFromToday);
+  return d.toISOString().slice(0, 10);
+}
+
 function showtimesFor(prefix: string, formats: Movie["showtimes"][number]["format"][]): Movie["showtimes"] {
   const times = ["10:30", "13:45", "17:00", "20:30"];
-  return times.map((time, i) => ({
-    id: `${prefix}-${i}`,
-    date: "2026-12-10",
-    time,
-    format: formats[i % formats.length],
-    hall: `Hall ${(i % 3) + 1}`,
-  }));
+  const result: Movie["showtimes"] = [];
+  for (let day = 0; day < DAYS_OF_SHOWTIMES; day++) {
+    const date = dateOffsetISO(day);
+    for (let i = 0; i < times.length; i++) {
+      result.push({
+        id: `${prefix}-${day}-${i}`,
+        date,
+        time: times[i],
+        format: formats[i % formats.length],
+        hall: `Hall ${(i % 3) + 1}`,
+      });
+    }
+  }
+  return result;
 }
 
 export const MOVIES: Movie[] = [

@@ -1,0 +1,193 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { authClient } from "@/lib/auth/client";
+import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { Movie, SeatClassId, Showtime } from "@/lib/types";
+import MoviePoster from "@/components/MoviePoster";
+
+interface BookingRow {
+  booking: {
+    id: string;
+    customerName: string;
+    totalPrice: number;
+    createdAt: string;
+  };
+  seats: { seatId: string; seatClass: string; price: number }[];
+  movie: Movie;
+  showtime: Showtime;
+}
+
+export default function BookingsPage() {
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+  const [bookings, setBookings] = useState<BookingRow[] | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch("/api/bookings")
+      .then((res) => (res.ok ? res.json() : { bookings: [] }))
+      .then((body) => setBookings(body.bookings));
+  }, [session]);
+
+  if (!sessionPending && !session?.user) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <p className="text-zinc-400">Sign in to see your bookings.</p>
+        <Link
+          href="/auth/sign-in"
+          className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
+        >
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+
+  if (sessionPending || bookings === null) {
+    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+  }
+
+  const now = new Date().toISOString();
+  const isUpcoming = (b: BookingRow) => `${b.showtime.date}T${b.showtime.time}` > now;
+  const upcoming = bookings.filter(isUpcoming);
+  const past = bookings.filter((b) => !isUpcoming(b));
+
+  async function handleCancel(bookingId: string) {
+    setCancellingId(bookingId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/bookings/${bookingId}`, { method: "DELETE" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(body?.error ?? "Could not cancel this booking");
+        setCancellingId(null);
+        return;
+      }
+      setBookings((prev) => prev?.filter((b) => b.booking.id !== bookingId) ?? null);
+    } catch {
+      setError("Network error — please try again");
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <h1 className="text-2xl font-bold">My bookings</h1>
+      <p className="mt-1 text-sm text-zinc-500">
+        Everything you&apos;ve booked with this account.
+      </p>
+      {error && <p className="mt-3 text-sm text-rose-400">{error}</p>}
+
+      {bookings.length === 0 ? (
+        <div className="mt-10 text-center">
+          <p className="text-zinc-400">You haven&apos;t booked anything yet.</p>
+          <Link
+            href="/"
+            className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
+          >
+            Browse movies
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-8 space-y-10">
+          <BookingSection
+            title="Upcoming"
+            rows={upcoming}
+            onCancel={handleCancel}
+            cancellingId={cancellingId}
+          />
+          <BookingSection title="Past" rows={past} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BookingSection({
+  title,
+  rows,
+  onCancel,
+  cancellingId,
+}: {
+  title: string;
+  rows: BookingRow[];
+  onCancel?: (bookingId: string) => void;
+  cancellingId?: string | null;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        {title}
+      </h2>
+      <div className="mt-3 space-y-4">
+        {rows.map((row) => (
+          <BookingCard
+            key={row.booking.id}
+            row={row}
+            onCancel={onCancel}
+            cancelling={cancellingId === row.booking.id}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BookingCard({
+  row,
+  onCancel,
+  cancelling,
+}: {
+  row: BookingRow;
+  onCancel?: (bookingId: string) => void;
+  cancelling: boolean;
+}) {
+  const { booking, seats, movie, showtime } = row;
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10 bg-neutral-900">
+      <div className="grid grid-cols-[80px_1fr] gap-0 sm:grid-cols-[110px_1fr]">
+        <MoviePoster movie={movie} className="rounded-none" />
+        <div className="flex flex-col justify-center gap-2 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-rose-400">
+                {booking.id}
+              </p>
+              <h3 className="mt-0.5 text-lg font-bold">{movie.title}</h3>
+              <p className="mt-0.5 text-sm text-zinc-400">
+                {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
+                {showtime.hall}
+              </p>
+            </div>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={() => onCancel(booking.id)}
+                disabled={cancelling}
+                className="shrink-0 rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-rose-400/50 hover:text-rose-300 disabled:cursor-wait disabled:opacity-60"
+              >
+                {cancelling ? "Cancelling…" : "Cancel"}
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {seats.map((seat) => (
+              <span
+                key={seat.seatId}
+                className={`rounded px-2 py-1 text-xs font-semibold ${SEAT_CLASSES[seat.seatClass as SeatClassId].selectedBg}`}
+              >
+                {seat.seatId}
+              </span>
+            ))}
+            <span className="text-sm text-zinc-500">₹{booking.totalPrice}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

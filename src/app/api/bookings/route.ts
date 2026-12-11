@@ -1,11 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth/server";
-import { getMovieById, getShowtimeById, createBooking, SeatUnavailableError } from "@/db/queries";
+import {
+  getMovieById,
+  getShowtimeById,
+  createBooking,
+  listBookingsForUser,
+  SeatUnavailableError,
+} from "@/db/queries";
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 
 const CONVENIENCE_FEE_PER_SEAT = 25;
 const MAX_SEATS = 8;
+
+export async function GET() {
+  const { data: session } = await auth.getSession();
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rows = await listBookingsForUser(session.user.id);
+  const results = await Promise.all(
+    rows.map(async ({ booking, seats }) => {
+      const movie = await getMovieById(booking.movieId);
+      const showtime = movie?.showtimes.find((s) => s.id === booking.showtimeId);
+      return { booking, seats, movie, showtime };
+    }),
+  );
+  // Filter out bookings whose movie/showtime seed data disappeared, and
+  // show soonest-first.
+  const bookings = results
+    .filter((r) => r.movie && r.showtime)
+    .sort((a, b) =>
+      `${b.showtime!.date}T${b.showtime!.time}`.localeCompare(
+        `${a.showtime!.date}T${a.showtime!.time}`,
+      ),
+    );
+
+  return NextResponse.json({ bookings });
+}
 
 export async function POST(request: NextRequest) {
   const { data: session } = await auth.getSession();

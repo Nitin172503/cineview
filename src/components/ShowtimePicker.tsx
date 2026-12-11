@@ -1,0 +1,79 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Movie } from "@/lib/types";
+
+const FORMAT_BADGE: Record<string, string> = {
+  "2D": "bg-zinc-800 text-zinc-300",
+  "3D": "bg-sky-900/60 text-sky-300",
+  IMAX: "bg-amber-900/50 text-amber-300",
+};
+
+export default function ShowtimePicker({ movie }: { movie: Movie }) {
+  const dates = useMemo(
+    () => Array.from(new Set(movie.showtimes.map((s) => s.date))).sort(),
+    [movie.showtimes],
+  );
+  const [selectedDate, setSelectedDate] = useState(dates[0]);
+
+  const showtimesForDate = movie.showtimes.filter((s) => s.date === selectedDate);
+
+  return (
+    <div>
+      <h2 className="mt-8 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        Showtimes
+      </h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {dates.map((date) => (
+          <button
+            key={date}
+            type="button"
+            onClick={() => setSelectedDate(date)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+              date === selectedDate
+                ? "bg-rose-500 text-white"
+                : "border border-white/10 text-zinc-400 hover:border-white/30 hover:text-white"
+            }`}
+          >
+            {formatDateLabel(date)}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-3">
+        {showtimesForDate.map((st) => (
+          <Link
+            key={st.id}
+            href={`/movie/${movie.id}/seats?showtime=${st.id}`}
+            className="group flex min-w-[96px] flex-col items-center gap-1 rounded-lg border border-white/10 bg-neutral-900 px-4 py-3 transition-colors hover:border-rose-400/60 hover:bg-neutral-800"
+          >
+            <span className="text-sm font-semibold text-zinc-100 group-hover:text-white">
+              {st.time}
+            </span>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${FORMAT_BADGE[st.format]}`}
+            >
+              {st.format}
+            </span>
+            <span className="text-[11px] text-zinc-500">{st.hall}</span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatDateLabel(dateISO: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const formatted = new Date(`${dateISO}T00:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  if (dateISO === today) return `Today · ${formatted}`;
+  if (dateISO === tomorrow) return `Tomorrow · ${formatted}`;
+  return formatted;
+}

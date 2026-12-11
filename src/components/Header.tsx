@@ -18,7 +18,9 @@ export default function Header() {
             <Link href="/" className="hover:text-white">
               Now Showing
             </Link>
-            <span className="cursor-default text-zinc-600">Cinemas</span>
+            <Link href="/bookings" className="hover:text-white">
+              My Bookings
+            </Link>
             <span className="cursor-default text-zinc-600">Offers</span>
           </nav>
           <UserMenu />

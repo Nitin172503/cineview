@@ -147,6 +147,40 @@ export async function getBookingById(bookingId: string) {
   return { booking, seats };
 }
 
+export async function listBookingsForUser(userId: string) {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.userId, userId));
+
+  return Promise.all(
+    rows.map(async (booking) => {
+      const seats = await db
+        .select()
+        .from(bookingSeats)
+        .where(
+          and(
+            eq(bookingSeats.bookingId, booking.id),
+            eq(bookingSeats.showtimeId, booking.showtimeId),
+          ),
+        );
+      return { booking, seats };
+    }),
+  );
+}
+
+// booking_seats cascades from bookings (onDelete: "cascade" on bookingId),
+// so deleting the booking row alone frees every seat it held.
+export async function cancelBooking(bookingId: string, userId: string) {
+  const db = getDb();
+  const result = await db
+    .delete(bookings)
+    .where(and(eq(bookings.id, bookingId), eq(bookings.userId, userId)))
+    .returning({ id: bookings.id });
+  return result.length > 0;
+}
+
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === "object" &&

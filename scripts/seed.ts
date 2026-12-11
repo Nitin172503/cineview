@@ -32,7 +32,12 @@ async function main() {
           format: st.format,
           hall: st.hall,
         })
-        .onConflictDoNothing();
+        // Re-running the seed refreshes the date to "today" rather than
+        // silently keeping whatever day the showtime was first seeded on.
+        .onConflictDoUpdate({
+          target: showtimes.id,
+          set: { date: st.date, time: st.time, format: st.format, hall: st.hall },
+        });
     }
   }
 
