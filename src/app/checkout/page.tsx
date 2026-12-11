@@ -1,0 +1,237 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { authClient } from "@/lib/auth/client";
+import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
+import { Movie, Seat, Showtime } from "@/lib/types";
+import ScreenPreview from "@/components/ScreenPreview";
+
+const CONVENIENCE_FEE_PER_SEAT = 25;
+
+interface ShowtimeResponse {
+  movie: Movie;
+  showtime: Showtime;
+  seats: Seat[];
+}
+
+export default function CheckoutPage() {
+  const router = useRouter();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
+
+  const [seatIds, setSeatIds] = useState<string[] | null>(null);
+  const [data, setData] = useState<ShowtimeResponse | null>(null);
+  const [name, setName] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // sessionStorage is a browser-only external store; read it once on mount.
+    const draft = loadBookingDraft();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSeatIds(draft?.seatIds ?? []);
+    if (!draft) return;
+    fetch(`/api/showtimes/${draft.showtimeId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(setData);
+  }, []);
+
+  useEffect(() => {
+    // Prefill the name field once the session loads; the user can edit it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (session?.user?.name) setName(session.user.name);
+  }, [session]);
+
+  const selectedSeats = useMemo(
+    () =>
+      data && seatIds
+        ? data.seats.filter((s) => seatIds.includes(s.id))
+        : [],
+    [data, seatIds],
+  );
+
+  const subtotal = selectedSeats.reduce(
+    (sum, s) => sum + SEAT_CLASSES[s.classId].price,
+    0,
+  );
+  const fees = selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
+  const grandTotal = subtotal + fees;
+
+  if (seatIds !== null && (seatIds.length === 0 || (data && selectedSeats.length === 0))) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <p className="text-zinc-400">
+          No active booking found. Start by picking a movie and a showtime.
+        </p>
+        <Link
+          href="/"
+          className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
+        >
+          Browse movies
+        </Link>
+      </div>
+    );
+  }
+
+  if (!sessionPending && !session?.user) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <p className="text-zinc-400">
+          Sign in to finish booking — your seats will be waiting.
+        </p>
+        <Link
+          href="/auth/sign-in"
+          className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
+        >
+          Sign in
+        </Link>
+      </div>
+    );
+  }
+
+  if (!data || !seatIds) {
+    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+  }
+
+  const { movie, showtime } = data;
+
+  async function handlePay() {
+    setPaying(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          showtimeId: showtime.id,
+          seatIds,
+          customerName: name,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setError(body.error ?? "Could not complete booking");
+        setPaying(false);
+        return;
+      }
+      clearBookingDraft();
+      router.push(`/confirmation?bookingId=${body.bookingId}`);
+    } catch {
+      setError("Network error — please try again");
+      setPaying(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <h1 className="text-2xl font-bold">Checkout</h1>
+      <p className="mt-1 text-sm text-zinc-500">
+        {movie.title} · {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
+        {showtime.hall}
+      </p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+              Seats
+            </h2>
+            <ul className="mt-3 space-y-2">
+              {selectedSeats.map((seat) => (
+                <li
+                  key={seat.id}
+                  className="flex items-center justify-between text-sm"
+                >
+                  <span className="flex items-center gap-2 text-zinc-200">
+                    <span
+                      className={`h-2 w-2 rounded-full ${SEAT_CLASSES[seat.classId].dot}`}
+                    />
+                    {seat.id} · {SEAT_CLASSES[seat.classId].label}
+                  </span>
+                  <span className="text-zinc-400">
+                    ₹{SEAT_CLASSES[seat.classId].price}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+              Contact
+            </h2>
+            <label className="mt-3 block text-sm text-zinc-400">
+              Name on booking
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Jordan Lee"
+                className="mt-1 w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              />
+            </label>
+            <p className="mt-2 text-xs text-zinc-600">
+              Payments aren&apos;t wired up yet — confirming creates a real
+              booking in the database without charging a card.
+            </p>
+            {error && (
+              <p className="mt-2 text-sm text-rose-400">{error}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <div>
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+              Your view
+            </h2>
+            <ScreenPreview
+              seat={selectedSeats[selectedSeats.length - 1] ?? null}
+              movieGradient={movie.gradient}
+              format={showtime.format}
+            />
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+            <div className="space-y-1.5 text-sm">
+              <Row label="Tickets" value={`₹${subtotal}`} />
+              <Row label="Convenience fee" value={`₹${fees}`} />
+              <div className="my-2 border-t border-white/10" />
+              <Row label="Total" value={`₹${grandTotal}`} bold />
+            </div>
+            <button
+              type="button"
+              onClick={handlePay}
+              disabled={paying}
+              className="mt-4 w-full rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-wait disabled:bg-rose-700"
+            >
+              {paying ? "Processing…" : `Confirm booking · ₹${grandTotal}`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  label,
+  value,
+  bold,
+}: {
+  label: string;
+  value: string;
+  bold?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className={bold ? "font-semibold text-zinc-200" : "text-zinc-500"}>
+        {label}
+      </span>
+      <span className={bold ? "text-lg font-bold text-white" : "text-zinc-300"}>
+        {value}
+      </span>
+    </div>
+  );
+}

@@ -1,0 +1,180 @@
+"use client";
+
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { Movie, SeatClassId, Showtime } from "@/lib/types";
+import ScreenPreview from "@/components/ScreenPreview";
+import MoviePoster from "@/components/MoviePoster";
+
+interface BookingResponse {
+  booking: {
+    id: string;
+    customerName: string;
+    totalPrice: number;
+    createdAt: string;
+  };
+  seats: { seatId: string; seatClass: string; price: number }[];
+  movie: Movie;
+  showtime: Showtime;
+}
+
+export default function ConfirmationPage() {
+  return (
+    <Suspense>
+      <ConfirmationContent />
+    </Suspense>
+  );
+}
+
+function ConfirmationContent() {
+  const bookingId = useSearchParams().get("bookingId");
+  const [data, setData] = useState<BookingResponse | null>(null);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    if (!bookingId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNotFound(true);
+      return;
+    }
+    fetch(`/api/bookings/${bookingId}`).then((res) => {
+      if (!res.ok) {
+        setNotFound(true);
+        return;
+      }
+      res.json().then(setData);
+    });
+  }, [bookingId]);
+
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-20 text-center">
+        <p className="text-zinc-400">No confirmed booking to show.</p>
+        <Link
+          href="/"
+          className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
+        >
+          Browse movies
+        </Link>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+  }
+
+  const { booking, seats, movie, showtime } = data;
+
+  // Map the DB rows into full Seat objects purely for the "view from here"
+  // preview — only classId/position matter there, not booking state.
+  const previewSeat = seats.length
+    ? {
+        id: seats[0].seatId,
+        row: seats[0].seatId[0],
+        rowIndex: rowLetterToIndex(seats[0].seatId[0]),
+        col: parseInt(seats[0].seatId.slice(1), 10),
+        colOffsetFromCenter: 0,
+        classId: seats[0].seatClass as SeatClassId,
+        status: "booked" as const,
+      }
+    : null;
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="mb-8 text-center">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-2xl text-emerald-400 ring-1 ring-emerald-400/40">
+          ✓
+        </span>
+        <h1 className="mt-3 text-2xl font-bold">Booking confirmed</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          Thanks, {booking.customerName}. Your ticket is ready.
+        </p>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-neutral-900">
+        <div className="grid grid-cols-[96px_1fr] gap-0 sm:grid-cols-[150px_1fr]">
+          <MoviePoster movie={movie} className="rounded-none" />
+          <div className="p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-rose-400">
+              {booking.id}
+            </p>
+            <h2 className="mt-1 text-xl font-bold">{movie.title}</h2>
+            <p className="mt-1 text-sm text-zinc-400">
+              {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
+              {showtime.hall}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {seats.map((seat) => (
+                <span
+                  key={seat.seatId}
+                  className={`rounded px-2 py-1 text-xs font-semibold ${SEAT_CLASSES[seat.seatClass as keyof typeof SEAT_CLASSES].selectedBg}`}
+                >
+                  {seat.seatId}
+                </span>
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-zinc-500">
+              Paid:{" "}
+              <span className="font-semibold text-zinc-200">
+                ₹{booking.totalPrice}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {previewSeat && (
+          <div className="border-t border-dashed border-white/15 p-5">
+            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+              What you&apos;ll see from {previewSeat.id}
+            </h3>
+            <div className="mx-auto max-w-md">
+              <ScreenPreview
+                seat={previewSeat}
+                movieGradient={movie.gradient}
+                format={showtime.format}
+              />
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between border-t border-white/10 bg-neutral-950/60 px-5 py-4">
+          <p className="text-xs text-zinc-600">
+            Show this confirmation at the entrance.
+          </p>
+          <QrGlyph seed={booking.id} />
+        </div>
+      </div>
+
+      <div className="mt-6 text-center">
+        <Link href="/" className="text-sm text-zinc-400 hover:text-white">
+          ← Book another movie
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function rowLetterToIndex(letter: string): number {
+  return letter.charCodeAt(0) - "A".charCodeAt(0);
+}
+
+function QrGlyph({ seed }: { seed: string }) {
+  // Deterministic decorative pattern, not a real scannable QR code.
+  const cells = Array.from({ length: 49 }, (_, i) => {
+    let hash = 0;
+    const s = `${seed}-${i}`;
+    for (let c = 0; c < s.length; c++) hash = (hash * 31 + s.charCodeAt(c)) | 0;
+    return Math.abs(hash) % 100 < 45;
+  });
+
+  return (
+    <div className="grid h-12 w-12 grid-cols-7 gap-[1px] rounded bg-white p-1">
+      {cells.map((on, i) => (
+        <span key={i} className={on ? "bg-neutral-950" : "bg-white"} />
+      ))}
+    </div>
+  );
+}
