@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { Seat, Showtime } from "@/lib/types";
 import { ROW_SEAT_COUNTS } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
@@ -152,6 +155,17 @@ export default function ScreenPreview({
   movieGradient: string;
   format?: Format;
 }) {
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [expanded]);
+
   if (!seat) {
     return (
       <div className="flex aspect-[16/10] flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-neutral-900/60 text-center">
@@ -247,120 +261,189 @@ export default function ScreenPreview({
 
   const cls = SEAT_CLASSES[seat.classId];
 
-  return (
-    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-neutral-900">
-      <div className={`h-1 w-full bg-gradient-to-r ${movieGradient}`} />
-      <span className="absolute right-3 top-4 z-10 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/90 ring-1 ring-white/20">
-        {format}
-      </span>
+  const svg = (
+    <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-auto w-full bg-neutral-950">
+      <defs>
+        <radialGradient id="houseGlow" cx="50%" cy="0%" r="80%">
+          <stop offset="0%" stopColor="#1e293b" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#020617" stopOpacity="1" />
+        </radialGradient>
+        <linearGradient id="screenStill" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.9" />
+          <stop offset="55%" stopColor="#6366f1" stopOpacity="0.85" />
+          <stop offset="100%" stopColor="#0f172a" stopOpacity="0.95" />
+        </linearGradient>
+      </defs>
 
-      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-auto w-full bg-neutral-950">
-        <defs>
-          <radialGradient id="houseGlow" cx="50%" cy="0%" r="80%">
-            <stop offset="0%" stopColor="#1e293b" stopOpacity="0.9" />
-            <stop offset="100%" stopColor="#020617" stopOpacity="1" />
-          </radialGradient>
-          <linearGradient id="screenStill" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.9" />
-            <stop offset="55%" stopColor="#6366f1" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#0f172a" stopOpacity="0.95" />
-          </linearGradient>
-        </defs>
+      <rect width={VIEW_W} height={VIEW_H} fill="url(#houseGlow)" />
 
-        <rect width={VIEW_W} height={VIEW_H} fill="url(#houseGlow)" />
+      {/* screen glow -- a bigger, softer halo for IMAX's towering screen */}
+      <polygon
+        points={screenPoints}
+        fill="url(#screenStill)"
+        opacity={format === "IMAX" ? 0.35 : 0.25}
+        filter={format === "IMAX" ? "blur(10px)" : "blur(6px)"}
+      />
+      <polygon
+        points={screenPoints}
+        fill="url(#screenStill)"
+        stroke="#e2e8f0"
+        strokeOpacity="0.4"
+        strokeWidth="1.5"
+      />
+      {format === "3D" && (
+        <>
+          <polygon
+            points={screenPoints}
+            fill="none"
+            stroke="#f472b6"
+            strokeOpacity="0.35"
+            strokeWidth="1"
+            transform="translate(-2, 0)"
+          />
+          <polygon
+            points={screenPoints}
+            fill="none"
+            stroke="#22d3ee"
+            strokeOpacity="0.35"
+            strokeWidth="1"
+            transform="translate(2, 0)"
+          />
+        </>
+      )}
 
-        {/* screen glow -- a bigger, softer halo for IMAX's towering screen */}
-        <polygon
-          points={screenPoints}
-          fill="url(#screenStill)"
-          opacity={format === "IMAX" ? 0.35 : 0.25}
-          filter={format === "IMAX" ? "blur(10px)" : "blur(6px)"}
-        />
-        <polygon
-          points={screenPoints}
-          fill="url(#screenStill)"
-          stroke="#e2e8f0"
-          strokeOpacity="0.4"
-          strokeWidth="1.5"
-        />
-        {format === "3D" && (
-          <>
-            <polygon
-              points={screenPoints}
-              fill="none"
-              stroke="#f472b6"
-              strokeOpacity="0.35"
-              strokeWidth="1"
-              transform="translate(-2, 0)"
+      {/* rows of heads ahead -- the row right in front sits low and big,
+          each row further toward the screen sits a little higher and
+          smaller, the way stadium seating actually recedes */}
+      {headRows.map((rowIndex, rank) => {
+        const rowCount = ROW_SEAT_COUNTS[rowIndex] ?? 14;
+        const rowWidth = rowCount * SEAT_SPACING;
+        const rowY = BASE_EYE_HEIGHT + rowIndex * RISER_HEIGHT + 0.22;
+        const rowZ = FRONT_ROW_DEPTH + rowIndex * ROW_SPACING;
+        const seatsInRow = 7;
+
+        const t = headRows.length > 1 ? rank / (headRows.length - 1) : 0;
+        const tEased = Math.pow(t, ROW_EASE);
+        const rowCy = lerp(nearBandY, farBandY, tEased);
+        const rowR = lerp(NEAR_HEAD_R, FAR_HEAD_R, tEased);
+        const spreadScale = lerp(1, 0.3, tEased);
+        const opacity = lerp(0.92, 0.38, tEased);
+
+        return Array.from({ length: seatsInRow }).map((_, j) => {
+          const hx = -rowWidth / 2 + (rowWidth / (seatsInRow - 1)) * j;
+          const b = bearing(camera, [hx, rowY, rowZ]);
+          const cx = VIEW_W / 2 + (b.angleX - centerAngleX) * fitScale * spreadScale;
+          return (
+            <Moviegoer
+              key={`${rowIndex}-${j}`}
+              seatKey={`${rowIndex}-${j}`}
+              cx={cx}
+              cy={rowCy}
+              r={rowR}
+              opacity={opacity}
             />
-            <polygon
-              points={screenPoints}
-              fill="none"
-              stroke="#22d3ee"
-              strokeOpacity="0.35"
-              strokeWidth="1"
-              transform="translate(2, 0)"
-            />
-          </>
-        )}
+          );
+        });
+      })}
 
-        {/* rows of heads ahead -- the row right in front sits low and big,
-            each row further toward the screen sits a little higher and
-            smaller, the way stadium seating actually recedes */}
-        {headRows.map((rowIndex, rank) => {
-          const rowCount = ROW_SEAT_COUNTS[rowIndex] ?? 14;
-          const rowWidth = rowCount * SEAT_SPACING;
-          const rowY = BASE_EYE_HEIGHT + rowIndex * RISER_HEIGHT + 0.22;
-          const rowZ = FRONT_ROW_DEPTH + rowIndex * ROW_SPACING;
-          const seatsInRow = 7;
+      {/* armrest silhouettes framing the viewer's own seat */}
+      <rect x="0" y="206" width="36" height="34" rx="4" fill="#09090b" />
+      <rect x="364" y="206" width="36" height="34" rx="4" fill="#09090b" />
+    </svg>
+  );
 
-          const t = headRows.length > 1 ? rank / (headRows.length - 1) : 0;
-          const tEased = Math.pow(t, ROW_EASE);
-          const rowCy = lerp(nearBandY, farBandY, tEased);
-          const rowR = lerp(NEAR_HEAD_R, FAR_HEAD_R, tEased);
-          const spreadScale = lerp(1, 0.3, tEased);
-          const opacity = lerp(0.92, 0.38, tEased);
-
-          return Array.from({ length: seatsInRow }).map((_, j) => {
-            const hx = -rowWidth / 2 + (rowWidth / (seatsInRow - 1)) * j;
-            const b = bearing(camera, [hx, rowY, rowZ]);
-            const cx = VIEW_W / 2 + (b.angleX - centerAngleX) * fitScale * spreadScale;
-            return (
-              <Moviegoer
-                key={`${rowIndex}-${j}`}
-                seatKey={`${rowIndex}-${j}`}
-                cx={cx}
-                cy={rowCy}
-                r={rowR}
-                opacity={opacity}
-              />
-            );
-          });
-        })}
-
-        {/* armrest silhouettes framing the viewer's own seat */}
-        <rect x="0" y="206" width="36" height="34" rx="4" fill="#09090b" />
-        <rect x="364" y="206" width="36" height="34" rx="4" fill="#09090b" />
-      </svg>
-
-      <div className="flex flex-col gap-2 border-t border-white/10 bg-neutral-900 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${cls.dot}`} />
-          <span className="font-semibold text-zinc-200">{seat.id}</span>
-          <span className="text-zinc-500">{cls.label}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-400">
-          <span className="whitespace-nowrap">{distanceLabel}</span>
-          <span className="whitespace-nowrap">
-            <span className="text-zinc-600">· </span>
-            {tiltLabel}
-          </span>
-          <span className="whitespace-nowrap">
-            <span className="text-zinc-600">· </span>
-            {angleLabel}
-          </span>
-        </div>
+  const caption = (
+    <div className="flex flex-col gap-2 border-t border-white/10 bg-neutral-900 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-center gap-2">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${cls.dot}`} />
+        <span className="font-semibold text-zinc-200">{seat.id}</span>
+        <span className="text-zinc-500">{cls.label}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-400">
+        <span className="whitespace-nowrap">{distanceLabel}</span>
+        <span className="whitespace-nowrap">
+          <span className="text-zinc-600">· </span>
+          {tiltLabel}
+        </span>
+        <span className="whitespace-nowrap">
+          <span className="text-zinc-600">· </span>
+          {angleLabel}
+        </span>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <div className="relative overflow-hidden rounded-xl border border-white/10 bg-neutral-900">
+        <div className={`h-1 w-full bg-gradient-to-r ${movieGradient}`} />
+        <span className="absolute right-3 top-4 z-10 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/90 ring-1 ring-white/20">
+          {format}
+        </span>
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-label="View full screen"
+          className="absolute left-3 top-4 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white/90 ring-1 ring-white/20 transition-colors hover:bg-black/70"
+        >
+          <ExpandIcon className="h-3.5 w-3.5" />
+        </button>
+
+        {svg}
+        {caption}
+      </div>
+
+      {expanded && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full screen view from your seat"
+          onClick={() => setExpanded(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 sm:p-8"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl overflow-hidden rounded-xl border border-white/10 bg-neutral-900 shadow-2xl"
+          >
+            <div className={`h-1 w-full bg-gradient-to-r ${movieGradient}`} />
+            <div className="relative">
+              <span className="absolute right-3 top-4 z-10 rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-white/90 ring-1 ring-white/20">
+                {format}
+              </span>
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                aria-label="Close full screen view"
+                className="absolute left-3 top-4 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-white/90 ring-1 ring-white/20 transition-colors hover:bg-black/70"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+              {svg}
+            </div>
+            {caption}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ExpandIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path
+        d="M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M3 16v4a1 1 0 0 0 1 1h4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function CloseIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+      <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
