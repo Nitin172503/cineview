@@ -9,6 +9,7 @@ import {
 } from "@/db/queries";
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { sendBookingConfirmationEmail } from "@/lib/email";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
@@ -102,6 +103,21 @@ export async function POST(request: NextRequest) {
       totalPrice: subtotal + fees,
       seats: validSeats,
     });
+
+    if (session.user.email) {
+      void sendBookingConfirmationEmail({
+        to: session.user.email,
+        bookingId,
+        customerName: name,
+        movieTitle: movie.title,
+        date: showtimeRow.date,
+        time: showtimeRow.time,
+        format: showtimeRow.format,
+        hall: showtimeRow.hall,
+        seatIds,
+        totalPrice,
+      });
+    }
 
     return NextResponse.json({ bookingId, totalPrice });
   } catch (err) {

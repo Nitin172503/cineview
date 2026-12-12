@@ -1,9 +1,14 @@
 import { getAdminStats } from "@/db/queries";
+import RevenueBarChart from "@/components/admin/RevenueBarChart";
+import OccupancyMeterList from "@/components/admin/OccupancyMeterList";
 
 export const instant = false;
 
 export default async function AdminDashboardPage() {
   const stats = await getAdminStats();
+  const topOccupancy = [...stats.perShowtime]
+    .sort((a, b) => b.occupancyPct - a.occupancyPct)
+    .slice(0, 10);
 
   return (
     <div>
@@ -20,26 +25,29 @@ export default async function AdminDashboardPage() {
         {stats.perMovie.length === 0 ? (
           <p className="text-sm text-zinc-600">No bookings yet.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/10">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Movie</th>
-                  <th className="px-4 py-2.5 font-medium">Bookings</th>
-                  <th className="px-4 py-2.5 font-medium">Revenue</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {stats.perMovie.map((m) => (
-                  <tr key={m.id}>
-                    <td className="px-4 py-2.5 text-zinc-200">{m.title}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{m.bookings}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">${m.revenue}</td>
+          <>
+            <RevenueBarChart data={stats.perMovie} />
+            <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Movie</th>
+                    <th className="px-4 py-2.5 font-medium">Bookings</th>
+                    <th className="px-4 py-2.5 font-medium">Revenue</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {stats.perMovie.map((m) => (
+                    <tr key={m.id}>
+                      <td className="px-4 py-2.5 text-zinc-200">{m.title}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">{m.bookings}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">${m.revenue}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -50,34 +58,38 @@ export default async function AdminDashboardPage() {
         {stats.perShowtime.length === 0 ? (
           <p className="text-sm text-zinc-600">No showtimes yet.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-white/10">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Movie</th>
-                  <th className="px-4 py-2.5 font-medium">Date</th>
-                  <th className="px-4 py-2.5 font-medium">Time</th>
-                  <th className="px-4 py-2.5 font-medium">Hall</th>
-                  <th className="px-4 py-2.5 font-medium">Seats sold</th>
-                  <th className="px-4 py-2.5 font-medium">Occupancy</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {stats.perShowtime.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-2.5 text-zinc-200">{s.movieTitle}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{s.date}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">
-                      {s.time} · {s.format}
-                    </td>
-                    <td className="px-4 py-2.5 text-zinc-400">{s.hall}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{s.seatsSold}</td>
-                    <td className="px-4 py-2.5 text-zinc-400">{s.occupancyPct}%</td>
+          <>
+            <p className="mb-2 text-xs text-zinc-500">Top 10 by occupancy</p>
+            <OccupancyMeterList data={topOccupancy} />
+            <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                  <tr>
+                    <th className="px-4 py-2.5 font-medium">Movie</th>
+                    <th className="px-4 py-2.5 font-medium">Date</th>
+                    <th className="px-4 py-2.5 font-medium">Time</th>
+                    <th className="px-4 py-2.5 font-medium">Hall</th>
+                    <th className="px-4 py-2.5 font-medium">Seats sold</th>
+                    <th className="px-4 py-2.5 font-medium">Occupancy</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {stats.perShowtime.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-4 py-2.5 text-zinc-200">{s.movieTitle}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">{s.date}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">
+                        {s.time} · {s.format}
+                      </td>
+                      <td className="px-4 py-2.5 text-zinc-400">{s.hall}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">{s.seatsSold}</td>
+                      <td className="px-4 py-2.5 text-zinc-400">{s.occupancyPct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
     </div>
