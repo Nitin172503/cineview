@@ -36,6 +36,7 @@ async function attachShowtimes(
     synopsis: row.synopsis,
     gradient: row.gradient,
     accent: row.accent,
+    posterUrl: row.posterUrl ?? undefined,
     showtimes: sts.map(
       (s): Showtime => ({
         id: s.id,

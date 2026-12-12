@@ -38,6 +38,7 @@ export interface Movie {
   synopsis: string;
   gradient: string; // tailwind gradient classes for poster art
   accent: string; // tailwind text/border accent color
+  posterUrl?: string; // real poster image, when available, shown instead of the gradient card
   showtimes: Showtime[];
 }
 

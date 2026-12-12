@@ -15,6 +15,7 @@ export const movies = pgTable("movies", {
   synopsis: text("synopsis").notNull(),
   gradient: text("gradient").notNull(),
   accent: text("accent").notNull(),
+  posterUrl: text("poster_url"),
 });
 
 export const showtimes = pgTable("showtimes", {

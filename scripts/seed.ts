@@ -18,8 +18,21 @@ async function main() {
         synopsis: movie.synopsis,
         gradient: movie.gradient,
         accent: movie.accent,
+        posterUrl: movie.posterUrl,
       })
-      .onConflictDoNothing();
+      .onConflictDoUpdate({
+        target: movies.id,
+        set: {
+          title: movie.title,
+          genre: movie.genre,
+          rating: movie.rating,
+          duration: movie.duration,
+          synopsis: movie.synopsis,
+          gradient: movie.gradient,
+          accent: movie.accent,
+          posterUrl: movie.posterUrl,
+        },
+      });
 
     for (const st of movie.showtimes) {
       await db
