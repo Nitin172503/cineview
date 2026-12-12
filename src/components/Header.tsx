@@ -1,6 +1,7 @@
 import Link from "next/link";
 import UserMenu from "@/components/UserMenu";
 import MobileNavMenu from "@/components/MobileNavMenu";
+import AdminNavLink from "@/components/AdminNavLink";
 
 export default function Header() {
   return (
@@ -23,6 +24,7 @@ export default function Header() {
               My Bookings
             </Link>
             <span className="cursor-default text-zinc-600">Offers</span>
+            <AdminNavLink className="hover:text-white" />
           </nav>
           <MobileNavMenu />
           <UserMenu />

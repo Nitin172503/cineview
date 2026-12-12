@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import AdminNavLink from "@/components/AdminNavLink";
 
 export default function MobileNavMenu() {
   const [open, setOpen] = useState(false);
@@ -49,6 +50,10 @@ export default function MobileNavMenu() {
             <span className="block cursor-default px-4 py-2 text-zinc-600">
               Offers
             </span>
+            <AdminNavLink
+              onNavigate={() => setOpen(false)}
+              className="block px-4 py-2 text-zinc-300 hover:bg-white/5 hover:text-white"
+            />
           </nav>
         </>
       )}

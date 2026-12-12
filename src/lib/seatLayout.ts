@@ -21,6 +21,10 @@ export const TOTAL_ROWS = ROWS.length;
 // renderer draw physically-accurate rows of heads ahead of any given seat.
 export const ROW_SEAT_COUNTS = ROWS.map((row) => row.count);
 
+// Every hall shares this same fixed layout, so this is the seat count for
+// any single showtime -- the denominator for an occupancy percentage.
+export const TOTAL_SEATS = ROW_SEAT_COUNTS.reduce((sum, n) => sum + n, 0);
+
 // The hall's physical layout (rows, classes, positions) is fixed config,
 // not data that lives in the database. Which seats are taken for a given
 // showtime comes from the real booking_seats table -- see

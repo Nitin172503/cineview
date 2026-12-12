@@ -1,0 +1,94 @@
+import { getAdminStats } from "@/db/queries";
+
+export const instant = false;
+
+export default async function AdminDashboardPage() {
+  const stats = await getAdminStats();
+
+  return (
+    <div>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="Total bookings" value={stats.totalBookings.toString()} />
+        <StatCard label="Total revenue" value={`$${stats.totalRevenue}`} />
+        <StatCard label="Seats sold" value={stats.totalSeatsSold.toString()} />
+      </div>
+
+      <section className="mt-10">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          Sales by movie
+        </h2>
+        {stats.perMovie.length === 0 ? (
+          <p className="text-sm text-zinc-600">No bookings yet.</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-white/10">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Movie</th>
+                  <th className="px-4 py-2.5 font-medium">Bookings</th>
+                  <th className="px-4 py-2.5 font-medium">Revenue</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {stats.perMovie.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-2.5 text-zinc-200">{m.title}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">{m.bookings}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">${m.revenue}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          Occupancy by showtime
+        </h2>
+        {stats.perShowtime.length === 0 ? (
+          <p className="text-sm text-zinc-600">No showtimes yet.</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-white/10">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Movie</th>
+                  <th className="px-4 py-2.5 font-medium">Date</th>
+                  <th className="px-4 py-2.5 font-medium">Time</th>
+                  <th className="px-4 py-2.5 font-medium">Hall</th>
+                  <th className="px-4 py-2.5 font-medium">Seats sold</th>
+                  <th className="px-4 py-2.5 font-medium">Occupancy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {stats.perShowtime.map((s) => (
+                  <tr key={s.id}>
+                    <td className="px-4 py-2.5 text-zinc-200">{s.movieTitle}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">{s.date}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">
+                      {s.time} · {s.format}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-400">{s.hall}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">{s.seatsSold}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">{s.occupancyPct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function StatCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+      <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-white">{value}</p>
+    </div>
+  );
+}
