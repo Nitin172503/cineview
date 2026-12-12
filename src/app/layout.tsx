@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Header from "@/components/Header";
+import ToastProvider from "@/components/ui/ToastProvider";
+import ConfirmProvider from "@/components/ui/ConfirmProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,8 +28,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-neutral-950 text-zinc-100">
-        <Header />
-        <main className="flex-1">{children}</main>
+        <ToastProvider>
+          <ConfirmProvider>
+            <Header />
+            <main className="flex-1">{children}</main>
+          </ConfirmProvider>
+        </ToastProvider>
       </body>
     </html>
   );

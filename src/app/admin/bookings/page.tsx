@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/ToastProvider";
 
 interface AdminBooking {
   booking: {
@@ -15,6 +17,8 @@ interface AdminBooking {
 }
 
 export default function AdminBookingsPage() {
+  const confirm = useConfirm();
+  const showToast = useToast();
   const [bookings, setBookings] = useState<AdminBooking[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -28,16 +32,25 @@ export default function AdminBookingsPage() {
   useEffect(load, []);
 
   async function handleCancel(id: string) {
-    if (!confirm("Cancel this booking? The customer's seats will be freed.")) return;
+    const ok = await confirm({
+      title: "Cancel this booking?",
+      description: "The customer's seats will be freed.",
+      confirmLabel: "Cancel booking",
+      danger: true,
+    });
+    if (!ok) return;
     setCancellingId(id);
     setError(null);
     const res = await fetch(`/api/admin/bookings/${id}`, { method: "DELETE" });
     const body = await res.json().catch(() => ({}));
     setCancellingId(null);
     if (!res.ok) {
-      setError(body.error ?? "Failed to cancel booking");
+      const message = body.error ?? "Failed to cancel booking";
+      setError(message);
+      showToast(message, "error");
       return;
     }
+    showToast("Booking cancelled");
     load();
   }
 

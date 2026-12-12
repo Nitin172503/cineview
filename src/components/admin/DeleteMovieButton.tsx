@@ -2,23 +2,36 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/ToastProvider";
 
 export default function DeleteMovieButton({ id, title }: { id: string; title: string }) {
   const router = useRouter();
+  const confirm = useConfirm();
+  const showToast = useToast();
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
-    if (!confirm(`Delete "${title}"? This can't be undone.`)) return;
+    const ok = await confirm({
+      title: `Delete "${title}"?`,
+      description: "This can't be undone.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     setDeleting(true);
     setError(null);
     const res = await fetch(`/api/admin/movies/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body.error ?? "Failed to delete movie");
+      const message = body.error ?? "Failed to delete movie";
+      setError(message);
+      showToast(message, "error");
       setDeleting(false);
       return;
     }
+    showToast(`"${title}" deleted`);
     router.refresh();
   }
 

@@ -6,6 +6,8 @@ import { authClient } from "@/lib/auth/client";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import MoviePoster from "@/components/MoviePoster";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/ToastProvider";
 
 interface BookingRow {
   booking: {
@@ -21,6 +23,8 @@ interface BookingRow {
 
 export default function BookingsPage() {
   const { data: session, isPending: sessionPending } = authClient.useSession();
+  const confirm = useConfirm();
+  const showToast = useToast();
   const [bookings, setBookings] = useState<BookingRow[] | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,19 +60,30 @@ export default function BookingsPage() {
   const past = bookings.filter((b) => !isUpcoming(b));
 
   async function handleCancel(bookingId: string) {
+    const ok = await confirm({
+      title: "Cancel this booking?",
+      description: "This can't be undone — your seats will be released.",
+      confirmLabel: "Cancel booking",
+      danger: true,
+    });
+    if (!ok) return;
     setCancellingId(bookingId);
     setError(null);
     try {
       const res = await fetch(`/api/bookings/${bookingId}`, { method: "DELETE" });
       const body = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(body?.error ?? "Could not cancel this booking");
+        const message = body?.error ?? "Could not cancel this booking";
+        setError(message);
+        showToast(message, "error");
         setCancellingId(null);
         return;
       }
+      showToast("Booking cancelled");
       setBookings((prev) => prev?.filter((b) => b.booking.id !== bookingId) ?? null);
     } catch {
       setError("Network error — please try again");
+      showToast("Network error — please try again", "error");
     } finally {
       setCancellingId(null);
     }

@@ -4,12 +4,16 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Movie } from "@/lib/types";
+import { useConfirm } from "@/components/ui/ConfirmProvider";
+import { useToast } from "@/components/ui/ToastProvider";
 
 const FORMATS = ["2D", "3D", "IMAX"] as const;
 
 export default function EditMoviePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  const confirm = useConfirm();
+  const showToast = useToast();
   const [movie, setMovie] = useState<Movie | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFoundError, setNotFoundError] = useState(false);
@@ -69,9 +73,12 @@ export default function EditMoviePage() {
     const body = await res.json().catch(() => ({}));
     setSaving(false);
     if (!res.ok) {
-      setSaveError(body.error ?? "Failed to save");
+      const message = body.error ?? "Failed to save";
+      setSaveError(message);
+      showToast(message, "error");
       return;
     }
+    showToast("Changes saved");
     router.refresh();
   }
 
@@ -87,24 +94,33 @@ export default function EditMoviePage() {
     const body = await res.json().catch(() => ({}));
     setAddingShowtime(false);
     if (!res.ok) {
-      setShowtimeError(body.error ?? "Failed to add showtime");
+      const message = body.error ?? "Failed to add showtime";
+      setShowtimeError(message);
+      showToast(message, "error");
       return;
     }
     setStDate("");
     setStTime("");
+    showToast("Showtime added");
     // Re-fetch the movie so the new showtime shows up in the list below.
     const refreshed = await fetch(`/api/admin/movies/${id}`).then((r) => r.json());
     setMovie(refreshed.movie);
   }
 
   async function handleDeleteShowtime(showtimeId: string) {
-    if (!confirm("Delete this showtime?")) return;
+    const ok = await confirm({
+      title: "Delete this showtime?",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
     const res = await fetch(`/api/admin/showtimes/${showtimeId}`, { method: "DELETE" });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      alert(body.error ?? "Failed to delete showtime");
+      showToast(body.error ?? "Failed to delete showtime", "error");
       return;
     }
+    showToast("Showtime deleted");
     const refreshed = await fetch(`/api/admin/movies/${id}`).then((r) => r.json());
     setMovie(refreshed.movie);
   }

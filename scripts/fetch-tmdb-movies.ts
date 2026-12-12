@@ -13,7 +13,7 @@ if (!API_KEY) {
   process.exit(1);
 }
 
-const MOVIE_COUNT = 6;
+const MOVIE_COUNT = 12;
 const FORMAT_PATTERNS: Array<["2D" | "3D" | "IMAX", "2D" | "3D" | "IMAX", "2D" | "3D" | "IMAX", "2D" | "3D" | "IMAX"]> = [
   ["IMAX", "3D", "2D", "IMAX"],
   ["2D", "2D", "3D", "2D"],

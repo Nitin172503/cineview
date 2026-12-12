@@ -47,9 +47,13 @@ export default function MobileNavMenu() {
             >
               My Bookings
             </Link>
-            <span className="block cursor-default px-4 py-2 text-zinc-600">
+            <Link
+              href="/offers"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-zinc-300 hover:bg-white/5 hover:text-white"
+            >
               Offers
-            </span>
+            </Link>
             <AdminNavLink
               onNavigate={() => setOpen(false)}
               className="block px-4 py-2 text-zinc-300 hover:bg-white/5 hover:text-white"

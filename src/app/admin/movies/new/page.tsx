@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useToast } from "@/components/ui/ToastProvider";
 
 export default function NewMoviePage() {
   const router = useRouter();
+  const showToast = useToast();
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
   const [rating, setRating] = useState("PG-13");
@@ -33,10 +35,13 @@ export default function NewMoviePage() {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setError(body.error ?? "Failed to create movie");
+      const message = body.error ?? "Failed to create movie";
+      setError(message);
+      showToast(message, "error");
       setSaving(false);
       return;
     }
+    showToast("Movie created");
     router.push(`/admin/movies/${body.id}`);
   }
 

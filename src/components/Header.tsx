@@ -23,7 +23,9 @@ export default function Header() {
             <Link href="/bookings" className="hover:text-white">
               My Bookings
             </Link>
-            <span className="cursor-default text-zinc-600">Offers</span>
+            <Link href="/offers" className="hover:text-white">
+              Offers
+            </Link>
             <AdminNavLink className="hover:text-white" />
           </nav>
           <MobileNavMenu />
