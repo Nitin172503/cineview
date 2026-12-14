@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Seat, Showtime } from "@/lib/types";
-import { ROW_SEAT_COUNTS } from "@/lib/seatLayout";
+import { ROW_SEAT_COUNTS, isNearAcVent } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 
 type Vec3 = [number, number, number];
@@ -260,6 +260,7 @@ export default function ScreenPreview({
   const tiltLabel = verticalAngleDeg < 5 ? "Near eye-level" : `Looking up ${verticalAngleDeg}°`;
 
   const cls = SEAT_CLASSES[seat.classId];
+  const nearAc = isNearAcVent(seat.rowIndex);
 
   const svg = (
     <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="h-auto w-full bg-neutral-950">
@@ -369,6 +370,17 @@ export default function ScreenPreview({
           <span className="text-zinc-600">· </span>
           {angleLabel}
         </span>
+        <span className="whitespace-nowrap">
+          <span className="text-zinc-600">· </span>
+          {cls.legroom}
+        </span>
+        {nearAc && (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-sky-400">
+            <span className="text-zinc-600">· </span>
+            <SnowflakeIcon className="h-3 w-3" />
+            Near AC vent, bring a layer
+          </span>
+        )}
       </div>
     </div>
   );
@@ -444,6 +456,21 @@ function CloseIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
       <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function SnowflakeIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={className}
+    >
+      <path d="M12 2v20M5 6l14 12M19 6L5 18M2 12h20M4.5 9l15 6M4.5 15l15-6" />
     </svg>
   );
 }

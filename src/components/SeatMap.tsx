@@ -2,7 +2,7 @@
 
 import { Seat, SeatClassId } from "@/lib/types";
 import { SEAT_CLASSES, SEAT_CLASS_ORDER } from "@/lib/seatClasses";
-import { rowHasAisleGapAfter } from "@/lib/seatLayout";
+import { isNearAcVent, rowHasAisleGapAfter } from "@/lib/seatLayout";
 
 interface SeatMapProps {
   seats: Seat[];
@@ -50,14 +50,21 @@ export default function SeatMap({
                 <div key={classId} className="w-full">
                   <div className="mb-2 mt-3 flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     <span className={`h-2.5 w-2.5 rounded-sm ${cls.dot}`} />
-                    {cls.label} · ${cls.price}
+                    {cls.label} · ${cls.price} · {cls.legroom}
                   </div>
                   <div className="flex flex-col items-center gap-1.5">
                     {classRows.map((row) => {
                       const rowSeats = seatsByRow(row);
+                      const nearAc = isNearAcVent(rowSeats[0]?.rowIndex ?? -1);
                       return (
                         <div key={row} className="flex items-center gap-2">
-                          <span className="w-4 text-right text-[11px] text-zinc-600">
+                          <span className="flex w-10 items-center justify-end gap-1 text-right text-[11px] text-zinc-600">
+                            {nearAc && (
+                              <SnowflakeIcon
+                                className="h-3 w-3 text-sky-400"
+                                title={`Row ${row} is near an AC vent — it runs cooler here`}
+                              />
+                            )}
                             {row}
                           </span>
                           <div className="flex gap-1.5">
@@ -81,7 +88,7 @@ export default function SeatMap({
                                 >
                                   <button
                                     type="button"
-                                    title={`${seat.id} · ${cls.label}${isBooked ? " · booked" : ""}`}
+                                    title={`${seat.id} · ${cls.label}${isBooked ? " · booked" : ""}${nearAc ? " · near AC vent" : ""}`}
                                     disabled={disabled}
                                     onClick={() => onToggle(seat)}
                                     className={[
@@ -99,8 +106,14 @@ export default function SeatMap({
                               );
                             })}
                           </div>
-                          <span className="w-4 text-left text-[11px] text-zinc-600">
+                          <span className="flex w-10 items-center gap-1 text-left text-[11px] text-zinc-600">
                             {row}
+                            {nearAc && (
+                              <SnowflakeIcon
+                                className="h-3 w-3 text-sky-400"
+                                title={`Row ${row} is near an AC vent — it runs cooler here`}
+                              />
+                            )}
                           </span>
                         </div>
                       );
@@ -117,8 +130,30 @@ export default function SeatMap({
         <LegendItem swatchClass="bg-zinc-700/40" label="Available" />
         <LegendItem swatchClass="bg-sky-500 ring-2 ring-sky-300" label="Selected" />
         <LegendItem swatchClass="bg-neutral-800" label="Booked" dim />
+        <div className="flex items-center gap-1.5">
+          <SnowflakeIcon className="h-3.5 w-3.5 text-sky-400" />
+          <span>Near AC vent — bring a light layer</span>
+        </div>
       </div>
     </div>
+  );
+}
+
+function SnowflakeIcon({ className, title }: { className?: string; title?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={className}
+      role={title ? "img" : undefined}
+      aria-label={title}
+    >
+      {title && <title>{title}</title>}
+      <path d="M12 2v20M5 6l14 12M19 6L5 18M2 12h20M4.5 9l15 6M4.5 15l15-6" />
+    </svg>
   );
 }
 

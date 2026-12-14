@@ -9,6 +9,7 @@ export interface SeatClass {
   mutedBg: string; // full literal class(es) applied when the seat is available but not selected (incl. hover)
   glow: string; // tailwind shadow/ring class layered on top when selected
   description: string;
+  legroom: string;
 }
 
 export interface Seat {

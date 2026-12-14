@@ -57,6 +57,15 @@ export function applyBookedSeats(seats: Seat[], bookedIds: string[]): Seat[] {
   );
 }
 
+// AC diffusers run overhead at the front of each seating tier (one per
+// class section), so these rows run noticeably cooler than the rest of
+// the hall.
+const AC_VENT_ROW_INDEXES = new Set([0, 4, 8]);
+
+export function isNearAcVent(rowIndex: number): boolean {
+  return AC_VENT_ROW_INDEXES.has(rowIndex);
+}
+
 export function rowHasAisleGapAfter(seatsInRow: number, col: number): boolean {
   // Visual aisle gaps: roughly a quarter and three-quarters through the row.
   const gapA = Math.round(seatsInRow * 0.25);
