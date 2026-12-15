@@ -19,29 +19,29 @@ export default async function AdminDashboardPage() {
       </div>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Sales by movie
         </h2>
         {stats.perMovie.length === 0 ? (
-          <p className="text-sm text-zinc-600">No bookings yet.</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-600">No bookings yet.</p>
         ) : (
           <>
             <RevenueBarChart data={stats.perMovie} />
-            <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
+            <div className="mt-4 overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
               <table className="w-full text-left text-sm">
-                <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                <thead className="bg-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:bg-neutral-900">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Movie</th>
                     <th className="px-4 py-2.5 font-medium">Bookings</th>
                     <th className="px-4 py-2.5 font-medium">Revenue</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-black/5 dark:divide-white/5">
                   {stats.perMovie.map((m) => (
                     <tr key={m.id}>
-                      <td className="px-4 py-2.5 text-zinc-200">{m.title}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">{m.bookings}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">${m.revenue}</td>
+                      <td className="px-4 py-2.5 text-zinc-800 dark:text-zinc-200">{m.title}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{m.bookings}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">${m.revenue}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -52,18 +52,18 @@ export default async function AdminDashboardPage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Occupancy by showtime
         </h2>
         {stats.perShowtime.length === 0 ? (
-          <p className="text-sm text-zinc-600">No showtimes yet.</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-600">No showtimes yet.</p>
         ) : (
           <>
-            <p className="mb-2 text-xs text-zinc-500">Top 10 by occupancy</p>
+            <p className="mb-2 text-xs text-zinc-500 dark:text-zinc-500">Top 10 by occupancy</p>
             <OccupancyMeterList data={topOccupancy} />
-            <div className="mt-4 overflow-hidden rounded-xl border border-white/10">
+            <div className="mt-4 overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
               <table className="w-full text-left text-sm">
-                <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+                <thead className="bg-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:bg-neutral-900">
                   <tr>
                     <th className="px-4 py-2.5 font-medium">Movie</th>
                     <th className="px-4 py-2.5 font-medium">Date</th>
@@ -73,17 +73,17 @@ export default async function AdminDashboardPage() {
                     <th className="px-4 py-2.5 font-medium">Occupancy</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-black/5 dark:divide-white/5">
                   {stats.perShowtime.map((s) => (
                     <tr key={s.id}>
-                      <td className="px-4 py-2.5 text-zinc-200">{s.movieTitle}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">{s.date}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">
+                      <td className="px-4 py-2.5 text-zinc-800 dark:text-zinc-200">{s.movieTitle}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{s.date}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">
                         {s.time} · {s.format}
                       </td>
-                      <td className="px-4 py-2.5 text-zinc-400">{s.hall}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">{s.seatsSold}</td>
-                      <td className="px-4 py-2.5 text-zinc-400">{s.occupancyPct}%</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{s.hall}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{s.seatsSold}</td>
+                      <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">{s.occupancyPct}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -98,9 +98,9 @@ export default async function AdminDashboardPage() {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+    <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
       <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-white">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-zinc-900 dark:text-white">{value}</p>
     </div>
   );
 }

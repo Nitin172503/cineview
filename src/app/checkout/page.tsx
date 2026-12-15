@@ -92,7 +92,7 @@ export default function CheckoutPage() {
   }
 
   if (!data || !seatIds) {
-    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+    return <CheckoutSkeleton />;
   }
 
   const { movie, showtime } = data;
@@ -208,6 +208,50 @@ export default function CheckoutPage() {
             >
               {paying ? "Processing…" : `Confirm booking · $${grandTotal}`}
             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CheckoutSkeleton() {
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+      <div className="h-7 w-40 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+      <div className="mt-2 h-4 w-72 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-6">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <div className="h-3 w-16 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+            <div className="mt-4 space-y-3">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <div className="h-3.5 w-28 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+                  <div className="h-3.5 w-8 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <div className="h-3 w-20 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+            <div className="mt-4 h-9 w-full animate-pulse rounded-lg bg-zinc-200 dark:bg-neutral-800" />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <div className="aspect-[5/3] w-full animate-pulse rounded-xl bg-zinc-200 dark:bg-neutral-900" />
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <div className="space-y-3">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between">
+                  <div className="h-3.5 w-20 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+                  <div className="h-3.5 w-10 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 h-9 w-full animate-pulse rounded-lg bg-zinc-200 dark:bg-neutral-800" />
           </div>
         </div>
       </div>

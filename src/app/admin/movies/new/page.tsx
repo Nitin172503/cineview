@@ -47,10 +47,10 @@ export default function NewMoviePage() {
 
   return (
     <div className="max-w-xl">
-      <Link href="/admin/movies" className="text-sm text-zinc-500 hover:text-zinc-300">
+      <Link href="/admin/movies" className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
         ← Back to movies
       </Link>
-      <h2 className="mb-6 mt-2 text-lg font-semibold">Add movie</h2>
+      <h2 className="mb-6 mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Add movie</h2>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label="Title">
@@ -58,7 +58,7 @@ export default function NewMoviePage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <Field label="Genres (comma-separated)">
@@ -66,7 +66,7 @@ export default function NewMoviePage() {
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
             placeholder="Action, Adventure"
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <div className="grid grid-cols-2 gap-4">
@@ -75,7 +75,7 @@ export default function NewMoviePage() {
               value={rating}
               onChange={(e) => setRating(e.target.value)}
               placeholder="PG-13"
-              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
           <Field label="Duration">
@@ -83,7 +83,7 @@ export default function NewMoviePage() {
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
               placeholder="2h 15m"
-              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
         </div>
@@ -92,7 +92,7 @@ export default function NewMoviePage() {
             value={synopsis}
             onChange={(e) => setSynopsis(e.target.value)}
             rows={4}
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <Field label="Poster URL (optional)">
@@ -100,7 +100,7 @@ export default function NewMoviePage() {
             value={posterUrl}
             onChange={(e) => setPosterUrl(e.target.value)}
             placeholder="https://image.tmdb.org/t/p/w500/..."
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
 
@@ -120,7 +120,7 @@ export default function NewMoviePage() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block text-sm text-zinc-400">
+    <label className="block text-sm text-zinc-600 dark:text-zinc-400">
       {label}
       <div className="mt-1">{children}</div>
     </label>

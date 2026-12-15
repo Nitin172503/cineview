@@ -48,17 +48,17 @@ export default function ConfirmProvider({ children }: { children: React.ReactNod
             role="alertdialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-xl border border-white/10 bg-neutral-900 p-5 shadow-2xl"
+            className="w-full max-w-sm rounded-xl border border-black/10 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-neutral-900"
           >
-            <h3 className="text-base font-semibold text-zinc-100">{options.title}</h3>
+            <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{options.title}</h3>
             {options.description && (
-              <p className="mt-2 text-sm text-zinc-400">{options.description}</p>
+              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{options.description}</p>
             )}
             <div className="mt-5 flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => respond(false)}
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-300 hover:text-white"
+                className="rounded-lg px-3 py-1.5 text-sm font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
               >
                 Cancel
               </button>
@@ -69,7 +69,7 @@ export default function ConfirmProvider({ children }: { children: React.ReactNod
                 className={`rounded-lg px-3 py-1.5 text-sm font-semibold text-white ${
                   options.danger
                     ? "bg-rose-500 hover:bg-rose-400"
-                    : "bg-zinc-100 text-neutral-950 hover:bg-white"
+                    : "bg-zinc-900 text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-neutral-950 dark:hover:bg-white"
                 }`}
               >
                 {options.confirmLabel ?? "Confirm"}

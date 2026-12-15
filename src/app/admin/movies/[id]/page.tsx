@@ -134,10 +134,10 @@ export default function EditMoviePage() {
 
   return (
     <div className="max-w-2xl">
-      <Link href="/admin/movies" className="text-sm text-zinc-500 hover:text-zinc-300">
+      <Link href="/admin/movies" className="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
         ← Back to movies
       </Link>
-      <h2 className="mb-6 mt-2 text-lg font-semibold">Edit movie</h2>
+      <h2 className="mb-6 mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Edit movie</h2>
 
       <form onSubmit={handleSave} className="space-y-4">
         <Field label="Title">
@@ -145,14 +145,14 @@ export default function EditMoviePage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <Field label="Genres (comma-separated)">
           <input
             value={genre}
             onChange={(e) => setGenre(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <div className="grid grid-cols-2 gap-4">
@@ -160,14 +160,14 @@ export default function EditMoviePage() {
             <input
               value={rating}
               onChange={(e) => setRating(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
           <Field label="Duration">
             <input
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
         </div>
@@ -176,14 +176,14 @@ export default function EditMoviePage() {
             value={synopsis}
             onChange={(e) => setSynopsis(e.target.value)}
             rows={4}
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
         <Field label="Poster URL">
           <input
             value={posterUrl}
             onChange={(e) => setPosterUrl(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
           />
         </Field>
 
@@ -199,26 +199,26 @@ export default function EditMoviePage() {
       </form>
 
       <section className="mt-10">
-        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           Showtimes
         </h3>
 
         {movie.showtimes.length === 0 ? (
-          <p className="mb-4 text-sm text-zinc-600">No showtimes yet.</p>
+          <p className="mb-4 text-sm text-zinc-500 dark:text-zinc-600">No showtimes yet.</p>
         ) : (
-          <ul className="mb-4 divide-y divide-white/5 rounded-xl border border-white/10">
+          <ul className="mb-4 divide-y divide-black/5 rounded-xl border border-black/10 dark:divide-white/5 dark:border-white/10">
             {movie.showtimes
               .slice()
               .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))
               .map((s) => (
                 <li key={s.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
-                  <span className="text-zinc-200">
+                  <span className="text-zinc-800 dark:text-zinc-200">
                     {s.date} · {s.time} · {s.format} · {s.hall}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleDeleteShowtime(s.id)}
-                    className="text-rose-400 hover:text-rose-300"
+                    className="text-rose-500 hover:text-rose-400 dark:text-rose-400 dark:hover:text-rose-300"
                   >
                     Delete
                   </button>
@@ -234,7 +234,7 @@ export default function EditMoviePage() {
               value={stDate}
               onChange={(e) => setStDate(e.target.value)}
               required
-              className="rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
           <Field label="Time">
@@ -243,14 +243,14 @@ export default function EditMoviePage() {
               value={stTime}
               onChange={(e) => setStTime(e.target.value)}
               required
-              className="rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
           <Field label="Format">
             <select
               value={stFormat}
               onChange={(e) => setStFormat(e.target.value as (typeof FORMATS)[number])}
-              className="rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             >
               {FORMATS.map((f) => (
                 <option key={f} value={f}>
@@ -264,13 +264,13 @@ export default function EditMoviePage() {
               value={stHall}
               onChange={(e) => setStHall(e.target.value)}
               required
-              className="w-24 rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+              className="w-24 rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
           </Field>
           <button
             type="submit"
             disabled={addingShowtime}
-            className="rounded-lg border border-white/10 px-3 py-2 text-sm font-medium text-zinc-200 hover:border-white/30 disabled:opacity-50"
+            className="rounded-lg border border-black/10 px-3 py-2 text-sm font-medium text-zinc-800 hover:border-black/30 disabled:opacity-50 dark:border-white/10 dark:text-zinc-200 dark:hover:border-white/30"
           >
             {addingShowtime ? "Adding…" : "Add showtime"}
           </button>
@@ -283,7 +283,7 @@ export default function EditMoviePage() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="block text-sm text-zinc-400">
+    <label className="block text-sm text-zinc-600 dark:text-zinc-400">
       {label}
       <div className="mt-1">{children}</div>
     </label>

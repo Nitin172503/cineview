@@ -41,7 +41,7 @@ export default function DeleteMovieButton({ id, title }: { id: string; title: st
         type="button"
         onClick={handleDelete}
         disabled={deleting}
-        className="text-sm text-rose-400 hover:text-rose-300 disabled:opacity-50"
+        className="text-sm text-rose-500 hover:text-rose-400 disabled:opacity-50 dark:text-rose-400 dark:hover:text-rose-300"
       >
         {deleting ? "Deleting…" : "Delete"}
       </button>

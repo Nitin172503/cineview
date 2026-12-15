@@ -60,7 +60,7 @@ export default function SeatSelectionClient({
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6 lg:pb-8">
       <div className="mb-6">
         <p className="text-sm text-zinc-500">
           {movie.title} · {showtime.format} · {showtime.hall}
@@ -99,10 +99,10 @@ export default function SeatSelectionClient({
             />
           </div>
 
-          <div className="rounded-xl border border-black/10 bg-zinc-100 p-4 dark:border-white/10 dark:bg-neutral-900">
-            <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Selected seats
-            </h3>
+            </h2>
             {selectedSeats.length === 0 ? (
               <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-600">
                 Tap seats on the map to select up to {MAX_SEATS}.
@@ -132,6 +132,27 @@ export default function SeatSelectionClient({
               Continue to checkout
             </button>
           </div>
+        </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-white/95 px-4 py-3 backdrop-blur-md dark:border-white/10 dark:bg-neutral-950/95 lg:hidden">
+        <div className="mx-auto flex max-w-6xl items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              {selectedSeats.length === 0
+                ? `Select up to ${MAX_SEATS} seats`
+                : `${selectedSeats.length} seat${selectedSeats.length > 1 ? "s" : ""} selected`}
+            </p>
+            <p className="text-lg font-bold text-zinc-900 dark:text-white">${total}</p>
+          </div>
+          <button
+            type="button"
+            disabled={selectedSeats.length === 0}
+            onClick={proceed}
+            className="shrink-0 rounded-lg bg-rose-500 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-400 dark:disabled:bg-neutral-700 dark:disabled:text-neutral-500"
+          >
+            Continue
+          </button>
         </div>
       </div>
     </div>

@@ -63,7 +63,7 @@ function ConfirmationContent() {
   }
 
   if (!data) {
-    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+    return <ConfirmationSkeleton />;
   }
 
   const { booking, seats, movie, showtime } = data;
@@ -152,6 +152,33 @@ function ConfirmationContent() {
         <Link href="/" className="text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
           ← Book another movie
         </Link>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmationSkeleton() {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="mb-8 flex flex-col items-center text-center">
+        <div className="h-14 w-14 animate-pulse rounded-full bg-zinc-200 dark:bg-neutral-800" />
+        <div className="mt-3 h-7 w-56 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+        <div className="mt-2 h-4 w-44 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+      </div>
+
+      <div className="animate-pulse overflow-hidden rounded-2xl border border-black/10 bg-zinc-100 dark:border-white/10 dark:bg-neutral-900">
+        <div className="grid grid-cols-[96px_1fr] gap-0 sm:grid-cols-[150px_1fr]">
+          <div className="bg-zinc-200 dark:bg-neutral-800" />
+          <div className="space-y-2 p-5">
+            <div className="h-3 w-16 rounded bg-zinc-200 dark:bg-neutral-800" />
+            <div className="h-6 w-40 rounded bg-zinc-200 dark:bg-neutral-800" />
+            <div className="h-3.5 w-52 rounded bg-zinc-200 dark:bg-neutral-800" />
+          </div>
+        </div>
+        <div className="border-t border-dashed border-black/15 p-5 dark:border-white/15">
+          <div className="h-3 w-40 rounded bg-zinc-200 dark:bg-neutral-800" />
+          <div className="mx-auto mt-2 aspect-[5/3] max-w-md w-full rounded-xl bg-zinc-200 dark:bg-neutral-800" />
+        </div>
       </div>
     </div>
   );

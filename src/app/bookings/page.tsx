@@ -51,7 +51,7 @@ export default function BookingsPage() {
   }
 
   if (sessionPending || bookings === null) {
-    return <div className="px-4 py-20 text-center text-zinc-500">Loading…</div>;
+    return <BookingsSkeleton />;
   }
 
   const now = new Date().toISOString();
@@ -118,6 +118,30 @@ export default function BookingsPage() {
           <BookingSection title="Past" rows={past} />
         </div>
       )}
+    </div>
+  );
+}
+
+function BookingsSkeleton() {
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="h-7 w-40 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+      <div className="mt-2 h-4 w-60 animate-pulse rounded bg-zinc-200 dark:bg-neutral-800" />
+      <div className="mt-8 space-y-4">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div
+            key={i}
+            className="grid animate-pulse grid-cols-[80px_1fr] gap-0 overflow-hidden rounded-xl border border-black/10 bg-zinc-100 dark:border-white/10 dark:bg-neutral-900 sm:grid-cols-[110px_1fr]"
+          >
+            <div className="bg-zinc-200 dark:bg-neutral-800" />
+            <div className="flex flex-col justify-center gap-2 p-4">
+              <div className="h-3 w-16 rounded bg-zinc-200 dark:bg-neutral-800" />
+              <div className="h-5 w-40 rounded bg-zinc-200 dark:bg-neutral-800" />
+              <div className="h-3.5 w-52 rounded bg-zinc-200 dark:bg-neutral-800" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

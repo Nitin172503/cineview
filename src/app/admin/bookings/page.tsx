@@ -60,14 +60,14 @@ export default function AdminBookingsPage() {
 
   return (
     <div>
-      <h2 className="mb-6 text-lg font-semibold">All bookings</h2>
+      <h2 className="mb-6 text-lg font-semibold text-zinc-900 dark:text-zinc-100">All bookings</h2>
       {error && <p className="mb-4 text-sm text-rose-400">{error}</p>}
       {bookings.length === 0 ? (
-        <p className="text-sm text-zinc-600">No bookings yet.</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-600">No bookings yet.</p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-white/10">
+        <div className="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
           <table className="w-full text-left text-sm">
-            <thead className="bg-neutral-900 text-xs uppercase tracking-wider text-zinc-500">
+            <thead className="bg-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:bg-neutral-900">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Booking</th>
                 <th className="px-4 py-2.5 font-medium">Customer</th>
@@ -77,22 +77,22 @@ export default function AdminBookingsPage() {
                 <th className="px-4 py-2.5 font-medium" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-black/5 dark:divide-white/5">
               {bookings.map(({ booking, movie, showtime }) => (
                 <tr key={booking.id}>
-                  <td className="px-4 py-2.5 font-mono text-xs text-rose-300">{booking.id}</td>
-                  <td className="px-4 py-2.5 text-zinc-200">{booking.customerName}</td>
-                  <td className="px-4 py-2.5 text-zinc-300">{movie?.title ?? "—"}</td>
-                  <td className="px-4 py-2.5 text-zinc-400">
+                  <td className="px-4 py-2.5 font-mono text-xs text-rose-500 dark:text-rose-300">{booking.id}</td>
+                  <td className="px-4 py-2.5 text-zinc-800 dark:text-zinc-200">{booking.customerName}</td>
+                  <td className="px-4 py-2.5 text-zinc-700 dark:text-zinc-300">{movie?.title ?? "—"}</td>
+                  <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">
                     {showtime ? `${showtime.date} · ${showtime.time} · ${showtime.format}` : "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-zinc-400">${booking.totalPrice}</td>
+                  <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">${booking.totalPrice}</td>
                   <td className="px-4 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => handleCancel(booking.id)}
                       disabled={cancellingId === booking.id}
-                      className="text-rose-400 hover:text-rose-300 disabled:opacity-50"
+                      className="text-rose-500 hover:text-rose-400 disabled:opacity-50 dark:text-rose-400 dark:hover:text-rose-300"
                     >
                       {cancellingId === booking.id ? "Cancelling…" : "Cancel"}
                     </button>
