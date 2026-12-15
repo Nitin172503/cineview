@@ -62,7 +62,7 @@ export default function CheckoutPage() {
   if (seatIds !== null && (seatIds.length === 0 || (data && selectedSeats.length === 0))) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <p className="text-zinc-400">
+        <p className="text-zinc-600 dark:text-zinc-400">
           No active booking found. Start by picking a movie and a showtime.
         </p>
         <Link
@@ -78,7 +78,7 @@ export default function CheckoutPage() {
   if (!sessionPending && !session?.user) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <p className="text-zinc-400">
+        <p className="text-zinc-600 dark:text-zinc-400">
           Sign in to finish booking — your seats will be waiting.
         </p>
         <Link
@@ -126,7 +126,7 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-bold">Checkout</h1>
+      <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Checkout</h1>
       <p className="mt-1 text-sm text-zinc-500">
         {movie.title} · {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
         {showtime.hall}
@@ -134,8 +134,8 @@ export default function CheckoutPage() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
-          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Seats
             </h2>
             <ul className="mt-3 space-y-2">
@@ -144,13 +144,13 @@ export default function CheckoutPage() {
                   key={seat.id}
                   className="flex items-center justify-between text-sm"
                 >
-                  <span className="flex items-center gap-2 text-zinc-200">
+                  <span className="flex items-center gap-2 text-zinc-800 dark:text-zinc-200">
                     <span
                       className={`h-2 w-2 rounded-full ${SEAT_CLASSES[seat.classId].dot}`}
                     />
                     {seat.id} · {SEAT_CLASSES[seat.classId].label}
                   </span>
-                  <span className="text-zinc-400">
+                  <span className="text-zinc-500 dark:text-zinc-400">
                     ${SEAT_CLASSES[seat.classId].price}
                   </span>
                 </li>
@@ -158,20 +158,20 @@ export default function CheckoutPage() {
             </ul>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Contact
             </h2>
-            <label className="mt-3 block text-sm text-zinc-400">
+            <label className="mt-3 block text-sm text-zinc-600 dark:text-zinc-400">
               Name on booking
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Jordan Lee"
-                className="mt-1 w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+                className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
               />
             </label>
-            <p className="mt-2 text-xs text-zinc-600">
+            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-600">
               Payments aren&apos;t wired up yet — confirming creates a real
               booking in the database without charging a card.
             </p>
@@ -183,7 +183,7 @@ export default function CheckoutPage() {
 
         <div className="flex flex-col gap-4">
           <div>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Your view
             </h2>
             <ScreenPreview
@@ -193,11 +193,11 @@ export default function CheckoutPage() {
             />
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-neutral-900 p-5">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
             <div className="space-y-1.5 text-sm">
               <Row label="Tickets" value={`$${subtotal}`} />
               <Row label="Convenience fee" value={`$${fees}`} />
-              <div className="my-2 border-t border-white/10" />
+              <div className="my-2 border-t border-black/10 dark:border-white/10" />
               <Row label="Total" value={`$${grandTotal}`} bold />
             </div>
             <button
@@ -226,10 +226,10 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between">
-      <span className={bold ? "font-semibold text-zinc-200" : "text-zinc-500"}>
+      <span className={bold ? "font-semibold text-zinc-800 dark:text-zinc-200" : "text-zinc-500"}>
         {label}
       </span>
-      <span className={bold ? "text-lg font-bold text-white" : "text-zinc-300"}>
+      <span className={bold ? "text-lg font-bold text-zinc-900 dark:text-white" : "text-zinc-600 dark:text-zinc-300"}>
         {value}
       </span>
     </div>

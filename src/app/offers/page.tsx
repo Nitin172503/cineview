@@ -27,8 +27,8 @@ export default function OffersPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <p className="text-sm font-semibold uppercase tracking-wider text-rose-400">Offers</p>
-      <h1 className="mt-2 text-3xl font-bold">Deals for your next show</h1>
-      <p className="mt-2 max-w-lg text-zinc-400">
+      <h1 className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">Deals for your next show</h1>
+      <p className="mt-2 max-w-lg text-zinc-600 dark:text-zinc-400">
         Discounts apply automatically at checkout when a showtime qualifies — no code needed.
       </p>
 

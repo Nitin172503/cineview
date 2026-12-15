@@ -7,6 +7,7 @@ import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { saveBookingDraft } from "@/lib/bookingStore";
 import SeatMap from "./SeatMap";
 import ScreenPreview from "./ScreenPreview";
+import TheaterOverview3D from "./TheaterOverview3D";
 
 const MAX_SEATS = 8;
 
@@ -64,11 +65,20 @@ export default function SeatSelectionClient({
         <p className="text-sm text-zinc-500">
           {movie.title} · {showtime.format} · {showtime.hall}
         </p>
-        <h1 className="text-2xl font-bold">Choose your seats</h1>
+        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Choose your seats</h1>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
-        <div className="min-w-0 rounded-2xl border border-white/10 bg-neutral-950/60 p-6">
+        <div className="min-w-0 rounded-2xl border border-black/10 bg-zinc-50/60 p-6 dark:border-white/10 dark:bg-neutral-950/60">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            3D hall view
+          </h2>
+          <TheaterOverview3D
+            seats={seats}
+            selectedIds={selectedIds}
+            format={showtime.format}
+          />
+          <div className="my-6 border-t border-black/10 dark:border-white/10" />
           <SeatMap
             seats={seats}
             selectedIds={selectedIds}
@@ -79,7 +89,7 @@ export default function SeatSelectionClient({
 
         <div className="flex flex-col gap-4">
           <div>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Your view from here
             </h2>
             <ScreenPreview
@@ -89,16 +99,16 @@ export default function SeatSelectionClient({
             />
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-neutral-900 p-4">
-            <h3 className="text-sm font-semibold text-zinc-300">
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-4 dark:border-white/10 dark:bg-neutral-900">
+            <h3 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
               Selected seats
             </h3>
             {selectedSeats.length === 0 ? (
-              <p className="mt-2 text-sm text-zinc-600">
+              <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-600">
                 Tap seats on the map to select up to {MAX_SEATS}.
               </p>
             ) : (
-              <ul className="mt-2 space-y-1 text-sm text-zinc-300">
+              <ul className="mt-2 space-y-1 text-sm text-zinc-700 dark:text-zinc-300">
                 {selectedSeats.map((seat) => (
                   <li key={seat.id} className="flex justify-between">
                     <span>
@@ -109,9 +119,9 @@ export default function SeatSelectionClient({
                 ))}
               </ul>
             )}
-            <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3">
-              <span className="text-sm text-zinc-400">Total</span>
-              <span className="text-lg font-bold text-white">${total}</span>
+            <div className="mt-3 flex items-center justify-between border-t border-black/10 pt-3 dark:border-white/10">
+              <span className="text-sm text-zinc-500 dark:text-zinc-400">Total</span>
+              <span className="text-lg font-bold text-zinc-900 dark:text-white">${total}</span>
             </div>
             <button
               type="button"

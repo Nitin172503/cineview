@@ -36,30 +36,30 @@ function SignInForm() {
 
   return (
     <div className="mx-auto flex max-w-sm flex-col px-4 py-20 sm:px-6">
-      <h1 className="text-2xl font-bold">Sign in</h1>
+      <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Sign in</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Sign in to finish booking your tickets.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <label className="text-sm text-zinc-400">
+        <label className="text-sm text-zinc-600 dark:text-zinc-400">
           Email
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-white/10 bg-neutral-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="mt-1 w-full rounded-lg border border-black/10 bg-zinc-100 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
           />
         </label>
-        <label className="text-sm text-zinc-400">
+        <label className="text-sm text-zinc-600 dark:text-zinc-400">
           Password
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-white/10 bg-neutral-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-rose-400"
+            className="mt-1 w-full rounded-lg border border-black/10 bg-zinc-100 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
           />
         </label>
         {error && <p className="text-sm text-rose-400">{error}</p>}

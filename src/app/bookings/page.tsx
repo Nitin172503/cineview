@@ -39,7 +39,7 @@ export default function BookingsPage() {
   if (!sessionPending && !session?.user) {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
-        <p className="text-zinc-400">Sign in to see your bookings.</p>
+        <p className="text-zinc-600 dark:text-zinc-400">Sign in to see your bookings.</p>
         <Link
           href="/auth/sign-in"
           className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
@@ -91,7 +91,7 @@ export default function BookingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-bold">My bookings</h1>
+      <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">My bookings</h1>
       <p className="mt-1 text-sm text-zinc-500">
         Everything you&apos;ve booked with this account.
       </p>
@@ -99,7 +99,7 @@ export default function BookingsPage() {
 
       {bookings.length === 0 ? (
         <div className="mt-10 text-center">
-          <p className="text-zinc-400">You haven&apos;t booked anything yet.</p>
+          <p className="text-zinc-600 dark:text-zinc-400">You haven&apos;t booked anything yet.</p>
           <Link
             href="/"
             className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
@@ -136,7 +136,7 @@ function BookingSection({
   if (rows.length === 0) return null;
   return (
     <section>
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
         {title}
       </h2>
       <div className="mt-3 space-y-4">
@@ -164,7 +164,7 @@ function BookingCard({
 }) {
   const { booking, seats, movie, showtime } = row;
   return (
-    <div className="overflow-hidden rounded-xl border border-white/10 bg-neutral-900">
+    <div className="overflow-hidden rounded-xl border border-black/10 bg-zinc-100 dark:border-white/10 dark:bg-neutral-900">
       <div className="grid grid-cols-[80px_1fr] gap-0 sm:grid-cols-[110px_1fr]">
         <MoviePoster movie={movie} className="rounded-none" />
         <div className="flex flex-col justify-center gap-2 p-4">
@@ -173,8 +173,8 @@ function BookingCard({
               <p className="text-xs font-semibold uppercase tracking-wider text-rose-400">
                 {booking.id}
               </p>
-              <h3 className="mt-0.5 text-lg font-bold">{movie.title}</h3>
-              <p className="mt-0.5 text-sm text-zinc-400">
+              <h3 className="mt-0.5 text-lg font-bold text-zinc-900 dark:text-zinc-100">{movie.title}</h3>
+              <p className="mt-0.5 text-sm text-zinc-600 dark:text-zinc-400">
                 {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
                 {showtime.hall}
               </p>
@@ -184,7 +184,7 @@ function BookingCard({
                 type="button"
                 onClick={() => onCancel(booking.id)}
                 disabled={cancelling}
-                className="shrink-0 rounded-md border border-white/10 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:border-rose-400/50 hover:text-rose-300 disabled:cursor-wait disabled:opacity-60"
+                className="shrink-0 rounded-md border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-rose-400/50 hover:text-rose-500 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:text-zinc-300 dark:hover:text-rose-300"
               >
                 {cancelling ? "Cancelling…" : "Cancel"}
               </button>

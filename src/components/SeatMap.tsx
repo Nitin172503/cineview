@@ -94,7 +94,7 @@ export default function SeatMap({
                                     className={[
                                       "h-5 w-6 rounded-t-md rounded-b-sm text-[9px] font-medium transition-all",
                                       isBooked
-                                        ? "cursor-not-allowed bg-neutral-800 text-neutral-700"
+                                        ? "cursor-not-allowed bg-zinc-300 text-zinc-400 dark:bg-neutral-800 dark:text-neutral-700"
                                         : isSelected
                                           ? `${cls.selectedBg} ${cls.glow}`
                                           : `${cls.mutedBg} ${
@@ -126,10 +126,10 @@ export default function SeatMap({
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-5 text-xs text-zinc-400">
-        <LegendItem swatchClass="bg-zinc-700/40" label="Available" />
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-5 text-xs text-zinc-600 dark:text-zinc-400">
+        <LegendItem swatchClass="bg-zinc-400/40 dark:bg-zinc-700/40" label="Available" />
         <LegendItem swatchClass="bg-sky-500 ring-2 ring-sky-300" label="Selected" />
-        <LegendItem swatchClass="bg-neutral-800" label="Booked" dim />
+        <LegendItem swatchClass="bg-zinc-300 dark:bg-neutral-800" label="Booked" dim />
         <div className="flex items-center gap-1.5">
           <SnowflakeIcon className="h-3.5 w-3.5 text-sky-400" />
           <span>Near AC vent — bring a light layer</span>
@@ -169,7 +169,7 @@ function LegendItem({
   return (
     <div className="flex items-center gap-1.5">
       <span className={`h-3.5 w-4 rounded-sm ${swatchClass}`} />
-      <span className={dim ? "text-zinc-600" : ""}>{label}</span>
+      <span className={dim ? "text-zinc-500 dark:text-zinc-600" : ""}>{label}</span>
     </div>
   );
 }

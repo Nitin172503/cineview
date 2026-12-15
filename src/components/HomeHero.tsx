@@ -19,13 +19,13 @@ export default function HomeHero({ movie }: { movie: Movie }) {
         <p className="text-sm font-semibold uppercase tracking-wider text-rose-400">
           Now Showing
         </p>
-        <h1 className="mt-2 max-w-xl text-3xl font-bold leading-tight sm:text-4xl">
+        <h1 className="mt-2 max-w-xl text-3xl font-bold leading-tight text-white sm:text-4xl">
           {movie.title}
         </h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <p className="mt-2 text-sm text-zinc-300">
           {movie.genre.join(" · ")} · {movie.rating} · {movie.duration}
         </p>
-        <p className="mt-3 max-w-lg text-zinc-400">
+        <p className="mt-3 max-w-lg text-zinc-300">
           Pick a seat and preview the live view of the screen from right
           there — distance, angle, and all — before you pay.
         </p>

@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  --background: #ffffff;
+  --foreground: #18181b;
+}
+
+.dark {
   --background: #0b0c10;
   --foreground: #f4f4f5;
 }
@@ -19,5 +26,9 @@ body {
 }
 
 * {
+  scrollbar-color: #a1a1aa #ffffff;
+}
+
+.dark * {
   scrollbar-color: #3f3f46 #0b0c10;
 }

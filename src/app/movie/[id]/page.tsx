@@ -19,17 +19,17 @@ export default async function MoviePage({
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
       <div className="grid gap-8 sm:grid-cols-[220px_1fr]">
-        <MoviePoster movie={movie} className="ring-1 ring-white/10" />
+        <MoviePoster movie={movie} className="ring-1 ring-black/10 dark:ring-white/10" />
 
         <div>
           <p className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${movie.accent}`}>
             {movie.genre.join(" · ")}
           </p>
-          <h1 className="mt-2 text-3xl font-bold">{movie.title}</h1>
+          <h1 className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">{movie.title}</h1>
           <p className="mt-1 text-sm text-zinc-500">
             {movie.rating} · {movie.duration}
           </p>
-          <p className="mt-4 max-w-2xl text-zinc-300">{movie.synopsis}</p>
+          <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-300">{movie.synopsis}</p>
 
           <ShowtimePicker movie={movie} />
         </div>

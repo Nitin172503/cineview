@@ -40,7 +40,7 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search movies…"
-            className="w-full rounded-lg border border-white/10 bg-neutral-900 py-2 pl-9 pr-3 text-sm text-zinc-100 placeholder:text-zinc-500 outline-none focus:border-rose-400"
+            className="w-full rounded-lg border border-black/10 bg-zinc-100 py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
           />
         </div>
         <div className="flex flex-wrap gap-2">
@@ -78,10 +78,10 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
             >
               <MoviePoster
                 movie={movie}
-                className="ring-1 ring-white/10 group-hover:ring-white/30"
+                className="ring-1 ring-black/10 group-hover:ring-black/30 dark:ring-white/10 dark:group-hover:ring-white/30"
               />
               <div className="mt-2 px-0.5">
-                <p className="truncate text-sm font-medium text-zinc-100">
+                <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {movie.title}
                 </p>
                 <p className="text-xs text-zinc-500">{movie.duration}</p>
@@ -97,7 +97,7 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
 function chipClass(active: boolean) {
   return `rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
     active
-      ? "border-rose-400 bg-rose-500/10 text-rose-300"
-      : "border-white/10 text-zinc-400 hover:border-white/30 hover:text-zinc-200"
+      ? "border-rose-400 bg-rose-500/10 text-rose-600 dark:text-rose-300"
+      : "border-black/10 text-zinc-500 hover:border-black/30 hover:text-zinc-800 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-zinc-200"
   }`;
 }

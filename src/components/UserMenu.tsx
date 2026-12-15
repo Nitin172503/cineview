@@ -9,13 +9,13 @@ export default function UserMenu() {
   const { data: session, isPending } = authClient.useSession();
 
   if (isPending) {
-    return <div className="h-8 w-16 animate-pulse rounded-md bg-neutral-800" />;
+    return <div className="h-8 w-16 animate-pulse rounded-md bg-zinc-200 dark:bg-neutral-800" />;
   }
 
   if (!session?.user) {
     return (
       <div className="flex items-center gap-3 text-sm">
-        <Link href="/auth/sign-in" className="text-zinc-300 hover:text-white">
+        <Link href="/auth/sign-in" className="text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white">
           Sign in
         </Link>
         <Link
@@ -30,7 +30,7 @@ export default function UserMenu() {
 
   return (
     <div className="flex items-center gap-3 text-sm">
-      <span className="hidden text-zinc-300 sm:inline">
+      <span className="hidden text-zinc-600 sm:inline dark:text-zinc-300">
         {session.user.name}
       </span>
       <button
@@ -40,7 +40,7 @@ export default function UserMenu() {
           router.push("/");
           router.refresh();
         }}
-        className="rounded-md border border-white/10 px-3 py-1.5 text-zinc-300 hover:border-white/30 hover:text-white"
+        className="rounded-md border border-black/10 px-3 py-1.5 text-zinc-600 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
       >
         Sign out
       </button>

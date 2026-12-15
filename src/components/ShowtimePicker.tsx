@@ -33,7 +33,7 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
               date === selectedDate
                 ? "bg-rose-500 text-white"
-                : "border border-white/10 text-zinc-400 hover:border-white/30 hover:text-white"
+                : "border border-black/10 text-zinc-500 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-white"
             }`}
           >
             {formatDateLabel(date)}
@@ -46,9 +46,9 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
           <Link
             key={st.id}
             href={`/movie/${movie.id}/seats?showtime=${st.id}`}
-            className="group flex min-w-[96px] flex-col items-center gap-1 rounded-lg border border-white/10 bg-neutral-900 px-4 py-3 transition-colors hover:border-rose-400/60 hover:bg-neutral-800"
+            className="group flex min-w-[96px] flex-col items-center gap-1 rounded-lg border border-black/10 bg-zinc-100 px-4 py-3 transition-colors hover:border-rose-400/60 hover:bg-zinc-200 dark:border-white/10 dark:bg-neutral-900 dark:hover:bg-neutral-800"
           >
-            <span className="text-sm font-semibold text-zinc-100 group-hover:text-white">
+            <span className="text-sm font-semibold text-zinc-900 group-hover:text-rose-500 dark:text-zinc-100 dark:group-hover:text-white">
               {st.time}
             </span>
             <span
