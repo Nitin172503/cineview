@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls, PerspectiveCamera } from "@react-three/drei";
@@ -123,8 +123,19 @@ function useScreenTexture() {
   }, []);
 }
 
-function Screen({ spec, format, centerY }: { spec: ScreenSpec; format: Format; centerY: number }) {
+function Screen({
+  spec,
+  format,
+  centerY,
+  showing,
+}: {
+  spec: ScreenSpec;
+  format: Format;
+  centerY: number;
+  showing: boolean;
+}) {
   const texture = useScreenTexture();
+  const baseIntensity = format === "IMAX" ? 0.75 : 0.5;
 
   return (
     <group>
@@ -134,11 +145,11 @@ function Screen({ spec, format, centerY }: { spec: ScreenSpec; format: Format; c
           map={texture}
           emissive="#ffffff"
           emissiveMap={texture ?? undefined}
-          emissiveIntensity={format === "IMAX" ? 0.75 : 0.5}
+          emissiveIntensity={showing ? baseIntensity : baseIntensity * 0.18}
           toneMapped={false}
         />
       </mesh>
-      {format === "3D" && (
+      {format === "3D" && showing && (
         <>
           <mesh position={[-0.06, centerY, 0.01]}>
             <planeGeometry args={[spec.width, spec.height]} />
@@ -152,12 +163,68 @@ function Screen({ spec, format, centerY }: { spec: ScreenSpec; format: Format; c
       )}
       <pointLight
         position={[0, centerY, 1.4]}
-        intensity={format === "IMAX" ? 2.4 : 1.4}
+        intensity={(format === "IMAX" ? 2.4 : 1.4) * (showing ? 1 : 0.2)}
         color="#60a5fa"
         distance={20}
         decay={2}
       />
     </group>
+  );
+}
+
+// Small amber wall sconces and floor aisle lights -- the house lights that
+// are up before the trailers start and after the credits roll, and dimmed
+// (but never fully off, like real theater safety lighting) once the movie
+// is showing on screen.
+const SCONCE_Z = [7, 10.5, 14, 17.5, 21];
+const AISLE_LIGHT_Z = [6.5, 9.5, 12.5, 15.5, 18.5, 21.5];
+
+function WallSconce({ x, z, on }: { x: number; z: number; on: boolean }) {
+  return (
+    <group position={[x, 2.1, z]}>
+      <mesh>
+        <sphereGeometry args={[0.1, 10, 10]} />
+        <meshStandardMaterial
+          color="#f4c177"
+          emissive="#f4c177"
+          emissiveIntensity={on ? 1.4 : 0.25}
+          toneMapped={false}
+        />
+      </mesh>
+      {on && (
+        <pointLight color="#f4c177" intensity={1.1} distance={4.5} decay={2} />
+      )}
+    </group>
+  );
+}
+
+function AisleLight({ z, on }: { z: number; on: boolean }) {
+  return (
+    <mesh position={[0, 0.04, z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <circleGeometry args={[0.07, 10]} />
+      <meshStandardMaterial
+        color="#f4c177"
+        emissive="#f4c177"
+        emissiveIntensity={on ? 1.6 : 0.3}
+        toneMapped={false}
+      />
+    </mesh>
+  );
+}
+
+function TheaterLighting({ on }: { on: boolean }) {
+  return (
+    <>
+      {SCONCE_Z.map((z) => (
+        <WallSconce key={`l-${z}`} x={-4.9} z={z} on={on} />
+      ))}
+      {SCONCE_Z.map((z) => (
+        <WallSconce key={`r-${z}`} x={4.9} z={z} on={on} />
+      ))}
+      {AISLE_LIGHT_Z.map((z) => (
+        <AisleLight key={`a-${z}`} z={z} on={on} />
+      ))}
+    </>
   );
 }
 
@@ -175,25 +242,17 @@ export default function TheaterCanvas3D({
   seat: Seat;
 }) {
   const centerY = target[1];
+  const [houseLightsOn, setHouseLightsOn] = useState(false);
 
   return (
     <div className="relative aspect-[5/3] w-full cursor-grab bg-neutral-950 active:cursor-grabbing">
       <Canvas dpr={[1, 1.5]} gl={{ antialias: true }}>
         <color attach="background" args={["#020309"]} />
         <fog attach="fog" args={["#020309", 9, 26]} />
-        <ambientLight intensity={0.4} />
-        <hemisphereLight args={["#1e293b", "#020309", 0.6]} />
+        <ambientLight intensity={houseLightsOn ? 0.85 : 0.4} />
+        <hemisphereLight args={["#1e293b", "#020309", houseLightsOn ? 1.1 : 0.6]} />
 
-        <PerspectiveCamera makeDefault fov={spec.fov} near={0.1} far={60}>
-          <mesh position={[-0.42, -0.38, -0.7]}>
-            <boxGeometry args={[0.5, 0.3, 0.6]} />
-            <meshStandardMaterial color="#09090b" roughness={1} />
-          </mesh>
-          <mesh position={[0.42, -0.38, -0.7]}>
-            <boxGeometry args={[0.5, 0.3, 0.6]} />
-            <meshStandardMaterial color="#09090b" roughness={1} />
-          </mesh>
-        </PerspectiveCamera>
+        <PerspectiveCamera makeDefault fov={spec.fov} near={0.1} far={60} />
         <CameraRig eye={eye} target={target} />
         <OrbitControls
           target={target}
@@ -208,7 +267,8 @@ export default function TheaterCanvas3D({
           maxPolarAngle={Math.PI / 2 + 0.22}
         />
 
-        <Screen spec={spec} format={format} centerY={centerY} />
+        <Screen spec={spec} format={format} centerY={centerY} showing={!houseLightsOn} />
+        <TheaterLighting on={houseLightsOn} />
         <Crowd seat={seat} />
 
         <mesh position={[0, -0.02, 6]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -216,6 +276,13 @@ export default function TheaterCanvas3D({
           <meshStandardMaterial color="#050505" roughness={1} />
         </mesh>
       </Canvas>
+      <button
+        type="button"
+        onClick={() => setHouseLightsOn((v) => !v)}
+        className="absolute left-2 top-2 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-medium text-zinc-200 backdrop-blur-sm transition-colors hover:bg-black/70"
+      >
+        {houseLightsOn ? "☀ House lights · tap for showtime" : "🎬 Showing · tap for house lights"}
+      </button>
       <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/40 px-2 py-0.5 text-[10px] text-zinc-400">
         Drag to look around
       </span>
