@@ -1,4 +1,5 @@
 import { Movie } from "./types";
+import { THEATERS } from "./theaters";
 
 const DAYS_OF_SHOWTIMES = 3;
 
@@ -23,6 +24,7 @@ function showtimesFor(prefix: string, formats: Movie["showtimes"][number]["forma
         time: times[i],
         format: formats[i % formats.length],
         hall: `Hall ${(i % 3) + 1}`,
+        theaterId: THEATERS[day % THEATERS.length].id,
       });
     }
   }

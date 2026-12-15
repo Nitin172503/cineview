@@ -57,6 +57,17 @@ export function applyBookedSeats(seats: Seat[], bookedIds: string[]): Seat[] {
   );
 }
 
+// Booked seats always win over a hold (a hold can't outlive the booking
+// that claims the seat), so this is safe to apply after applyBookedSeats.
+export function applyHeldSeats(seats: Seat[], heldIds: string[]): Seat[] {
+  const held = new Set(heldIds);
+  return seats.map((seat) =>
+    seat.status === "available" && held.has(seat.id)
+      ? { ...seat, status: "held" as const }
+      : seat,
+  );
+}
+
 // AC diffusers run overhead at the front of each seating tier (one per
 // class section), so these rows run noticeably cooler than the rest of
 // the hall.

@@ -16,6 +16,7 @@ interface BookingResponse {
     createdAt: string;
   };
   seats: { seatId: string; seatClass: string; price: number }[];
+  concessions: { itemId: string; name: string; quantity: number; price: number }[];
   movie: Movie;
   showtime: Showtime;
 }
@@ -66,7 +67,7 @@ function ConfirmationContent() {
     return <ConfirmationSkeleton />;
   }
 
-  const { booking, seats, movie, showtime } = data;
+  const { booking, seats, concessions, movie, showtime } = data;
 
   // Map the DB rows into full Seat objects purely for the "view from here"
   // preview — only classId/position matter there, not booking state.
@@ -116,6 +117,11 @@ function ConfirmationContent() {
                 </span>
               ))}
             </div>
+            {concessions.length > 0 && (
+              <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-600">
+                {concessions.map((c) => `${c.quantity}× ${c.name}`).join(" · ")}
+              </p>
+            )}
             <p className="mt-3 text-sm text-zinc-500">
               Paid:{" "}
               <span className="font-semibold text-zinc-800 dark:text-zinc-200">

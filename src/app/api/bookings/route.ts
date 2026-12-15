@@ -9,6 +9,7 @@ import {
 } from "@/db/queries";
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
 import { sendBookingConfirmationEmail } from "@/lib/email";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
@@ -22,10 +23,10 @@ export async function GET() {
 
   const rows = await listBookingsForUser(session.user.id);
   const results = await Promise.all(
-    rows.map(async ({ booking, seats }) => {
+    rows.map(async ({ booking, seats, concessions }) => {
       const movie = await getMovieById(booking.movieId);
       const showtime = movie?.showtimes.find((s) => s.id === booking.showtimeId);
-      return { booking, seats, movie, showtime };
+      return { booking, seats, concessions, movie, showtime };
     }),
   );
   // Filter out bookings whose movie/showtime seed data disappeared, and
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
   const showtimeId: unknown = body?.showtimeId;
   const seatIds: unknown = body?.seatIds;
   const customerName: unknown = body?.customerName;
+  const rawConcessions: unknown = body?.concessions;
 
   if (
     typeof showtimeId !== "string" ||
@@ -90,9 +92,40 @@ export async function POST(request: NextRequest) {
       ? customerName.trim()
       : (session.user.name ?? "Guest");
 
+  // Concession quantities come from the client, but the price per item
+  // always comes from the fixed server-side menu, same as seat pricing.
+  let validConcessions: { itemId: string; quantity: number; price: number }[] = [];
+  if (Array.isArray(rawConcessions)) {
+    for (const entry of rawConcessions) {
+      const itemId = entry?.itemId;
+      const quantity = Number(entry?.quantity);
+      if (typeof itemId !== "string" || !Number.isInteger(quantity) || quantity <= 0) {
+        return NextResponse.json({ error: "Invalid concession item" }, { status: 400 });
+      }
+      const catalogItem = CONCESSION_ITEMS_BY_ID[itemId];
+      if (!catalogItem) {
+        return NextResponse.json({ error: "Unknown concession item" }, { status: 400 });
+      }
+      validConcessions.push({ itemId, quantity, price: catalogItem.price });
+    }
+  }
+  // Collapse accidental duplicate entries for the same item.
+  validConcessions = Object.values(
+    validConcessions.reduce<Record<string, { itemId: string; quantity: number; price: number }>>(
+      (acc, c) => {
+        acc[c.itemId] = acc[c.itemId]
+          ? { ...c, quantity: acc[c.itemId].quantity + c.quantity }
+          : c;
+        return acc;
+      },
+      {},
+    ),
+  );
+
   const validSeats = seats as { seatId: string; seatClass: string; price: number }[];
   const subtotal = validSeats.reduce((sum, s) => sum + s.price, 0);
   const fees = seatIds.length * CONVENIENCE_FEE_PER_SEAT;
+  const concessionsTotal = validConcessions.reduce((sum, c) => sum + c.price * c.quantity, 0);
 
   try {
     const { bookingId, totalPrice } = await createBooking({
@@ -100,8 +133,9 @@ export async function POST(request: NextRequest) {
       movieId: movie.id,
       showtimeId,
       customerName: name,
-      totalPrice: subtotal + fees,
+      totalPrice: subtotal + fees + concessionsTotal,
       seats: validSeats,
+      concessions: validConcessions,
     });
 
     if (session.user.email) {
@@ -116,6 +150,10 @@ export async function POST(request: NextRequest) {
         hall: showtimeRow.hall,
         seatIds,
         totalPrice,
+        concessions: validConcessions.map((c) => ({
+          name: CONCESSION_ITEMS_BY_ID[c.itemId].name,
+          quantity: c.quantity,
+        })),
       });
     }
 

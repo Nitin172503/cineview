@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getMovieById, getShowtimeById, getBookedSeatIds } from "@/db/queries";
-import { generateSeatMap, applyBookedSeats } from "@/lib/seatLayout";
+import {
+  getMovieById,
+  getShowtimeById,
+  getBookedSeatIds,
+  getActiveHeldSeatIds,
+} from "@/db/queries";
+import { generateSeatMap, applyBookedSeats, applyHeldSeats } from "@/lib/seatLayout";
+import { getOrCreateHoldToken } from "@/lib/holdToken";
 
 export async function GET(
   _request: NextRequest,
@@ -19,8 +25,15 @@ export async function GET(
   }
 
   const showtime = movie.showtimes.find((s) => s.id === showtimeId)!;
-  const bookedSeatIds = await getBookedSeatIds(showtimeId);
-  const seats = applyBookedSeats(generateSeatMap(), bookedSeatIds);
+  const holderId = await getOrCreateHoldToken();
+  const [bookedSeatIds, heldSeatIds] = await Promise.all([
+    getBookedSeatIds(showtimeId),
+    getActiveHeldSeatIds(showtimeId, holderId),
+  ]);
+  const seats = applyHeldSeats(
+    applyBookedSeats(generateSeatMap(), bookedSeatIds),
+    heldSeatIds,
+  );
 
   return NextResponse.json({ movie, showtime, seats });
 }

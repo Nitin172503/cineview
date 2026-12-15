@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth/client";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import MoviePoster from "@/components/MoviePoster";
+import ReviewForm from "@/components/ReviewForm";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -17,6 +18,7 @@ interface BookingRow {
     createdAt: string;
   };
   seats: { seatId: string; seatClass: string; price: number }[];
+  concessions: { itemId: string; name: string; quantity: number; price: number }[];
   movie: Movie;
   showtime: Showtime;
 }
@@ -115,7 +117,7 @@ export default function BookingsPage() {
             onCancel={handleCancel}
             cancellingId={cancellingId}
           />
-          <BookingSection title="Past" rows={past} />
+          <BookingSection title="Past" rows={past} showReview />
         </div>
       )}
     </div>
@@ -151,11 +153,13 @@ function BookingSection({
   rows,
   onCancel,
   cancellingId,
+  showReview,
 }: {
   title: string;
   rows: BookingRow[];
   onCancel?: (bookingId: string) => void;
   cancellingId?: string | null;
+  showReview?: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
@@ -170,6 +174,7 @@ function BookingSection({
             row={row}
             onCancel={onCancel}
             cancelling={cancellingId === row.booking.id}
+            showReview={showReview}
           />
         ))}
       </div>
@@ -181,12 +186,14 @@ function BookingCard({
   row,
   onCancel,
   cancelling,
+  showReview,
 }: {
   row: BookingRow;
   onCancel?: (bookingId: string) => void;
   cancelling: boolean;
+  showReview?: boolean;
 }) {
-  const { booking, seats, movie, showtime } = row;
+  const { booking, seats, concessions, movie, showtime } = row;
   return (
     <div className="overflow-hidden rounded-xl border border-black/10 bg-zinc-100 dark:border-white/10 dark:bg-neutral-900">
       <div className="grid grid-cols-[80px_1fr] gap-0 sm:grid-cols-[110px_1fr]">
@@ -225,6 +232,12 @@ function BookingCard({
             ))}
             <span className="text-sm text-zinc-500">${booking.totalPrice}</span>
           </div>
+          {concessions.length > 0 && (
+            <p className="text-xs text-zinc-500 dark:text-zinc-600">
+              {concessions.map((c) => `${c.quantity}× ${c.name}`).join(" · ")}
+            </p>
+          )}
+          {showReview && <ReviewForm movieId={movie.id} compact />}
         </div>
       </div>
     </div>

@@ -19,7 +19,14 @@ export interface Seat {
   col: number; // 1-based seat number within row
   colOffsetFromCenter: number; // negative = left of center, positive = right
   classId: SeatClassId;
-  status: "available" | "booked";
+  status: "available" | "booked" | "held";
+}
+
+export interface Theater {
+  id: string;
+  name: string;
+  city: string;
+  address: string;
 }
 
 export interface Showtime {
@@ -28,6 +35,8 @@ export interface Showtime {
   time: string; // e.g. "19:30"
   format: "2D" | "3D" | "IMAX";
   hall: string;
+  theaterId: string | null;
+  theater?: Theater;
 }
 
 export interface Movie {
@@ -41,6 +50,8 @@ export interface Movie {
   accent: string; // tailwind text/border accent color
   posterUrl?: string; // real poster image, when available, shown instead of the gradient card
   showtimes: Showtime[];
+  avgRating?: number;
+  reviewCount?: number;
 }
 
 export interface BookingDraft {

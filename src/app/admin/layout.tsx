@@ -30,6 +30,9 @@ export default async function AdminLayout({
         <Link href="/admin/bookings" className="border-b-2 border-transparent pb-3 hover:text-zinc-900 dark:hover:text-white">
           Bookings
         </Link>
+        <Link href="/admin/theaters" className="border-b-2 border-transparent pb-3 hover:text-zinc-900 dark:hover:text-white">
+          Theaters
+        </Link>
       </nav>
       {children}
     </div>

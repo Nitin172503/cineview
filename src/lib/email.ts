@@ -17,10 +17,20 @@ export async function sendBookingConfirmationEmail(params: {
   hall: string;
   seatIds: string[];
   totalPrice: number;
+  concessions?: { name: string; quantity: number }[];
 }) {
   if (!process.env.RESEND_API_KEY) return;
 
   const seatList = params.seatIds.join(", ");
+  const concessionsRow =
+    params.concessions && params.concessions.length > 0
+      ? `<tr>
+          <td style="padding: 8px 0; color: #666;">Concessions</td>
+          <td style="padding: 8px 0; text-align: right;">${escapeHtml(
+            params.concessions.map((c) => `${c.quantity}× ${c.name}`).join(", "),
+          )}</td>
+        </tr>`
+      : "";
 
   try {
     await getResend().emails.send({
@@ -38,6 +48,7 @@ export async function sendBookingConfirmationEmail(params: {
               <td style="padding: 8px 0; color: #666;">Seats</td>
               <td style="padding: 8px 0; text-align: right;">${escapeHtml(seatList)}</td>
             </tr>
+            ${concessionsRow}
             <tr>
               <td style="padding: 8px 0; color: #666; border-top: 1px solid #e7e7e7;">Total paid</td>
               <td style="padding: 8px 0; text-align: right; border-top: 1px solid #e7e7e7; font-weight: 600;">$${params.totalPrice}</td>
@@ -49,6 +60,37 @@ export async function sendBookingConfirmationEmail(params: {
     });
   } catch (err) {
     console.error("Failed to send booking confirmation email", err);
+  }
+}
+
+export async function sendShowtimeReminderEmail(params: {
+  to: string;
+  bookingId: string;
+  customerName: string;
+  movieTitle: string;
+  date: string;
+  time: string;
+  hall: string;
+}) {
+  if (!process.env.RESEND_API_KEY) return;
+
+  try {
+    await getResend().emails.send({
+      from: "CineView <onboarding@resend.dev>",
+      to: params.to,
+      subject: `Starting soon: ${params.movieTitle}`,
+      html: `
+        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
+          <h1 style="font-size: 20px; margin-bottom: 4px;">See you soon, ${escapeHtml(params.customerName)}!</h1>
+          <p style="color: #666; margin-top: 0;">Booking ${escapeHtml(params.bookingId)}</p>
+          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
+          <p style="color: #666; margin: 0;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.hall)}</p>
+          <p style="color: #666; font-size: 13px; margin-top: 24px;">Your showtime is coming up soon — see your full booking under My Bookings.</p>
+        </div>
+      `,
+    });
+  } catch (err) {
+    console.error("Failed to send showtime reminder email", err);
   }
 }
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getMovieById } from "@/db/queries";
 import MoviePoster from "@/components/MoviePoster";
 import ShowtimePicker from "@/components/ShowtimePicker";
+import MovieReviewsSection from "@/components/MovieReviewsSection";
 
 // The whole page depends on the route's `id` param, so there's no static
 // shell worth prerendering ahead of it.
@@ -26,12 +27,22 @@ export default async function MoviePage({
             {movie.genre.join(" · ")}
           </p>
           <h1 className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">{movie.title}</h1>
-          <p className="mt-1 text-sm text-zinc-500">
-            {movie.rating} · {movie.duration}
+          <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
+            <span>
+              {movie.rating} · {movie.duration}
+            </span>
+            {movie.avgRating !== undefined && (
+              <span className="flex items-center gap-1 text-amber-400">
+                ★ {movie.avgRating.toFixed(1)}
+                <span className="text-zinc-500">({movie.reviewCount})</span>
+              </span>
+            )}
           </p>
           <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-300">{movie.synopsis}</p>
 
           <ShowtimePicker movie={movie} />
+
+          <MovieReviewsSection movieId={movie.id} />
         </div>
       </div>
     </div>

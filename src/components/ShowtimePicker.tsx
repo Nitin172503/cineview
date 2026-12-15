@@ -11,19 +11,64 @@ const FORMAT_BADGE: Record<string, string> = {
 };
 
 export default function ShowtimePicker({ movie }: { movie: Movie }) {
+  const theaters = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; city: string }>();
+    for (const s of movie.showtimes) {
+      if (s.theater) map.set(s.theater.id, s.theater);
+    }
+    return Array.from(map.values());
+  }, [movie.showtimes]);
+  const [selectedTheater, setSelectedTheater] = useState<string | "all">("all");
+
+  const theaterFiltered = movie.showtimes.filter(
+    (s) => selectedTheater === "all" || s.theaterId === selectedTheater,
+  );
+
   const dates = useMemo(
-    () => Array.from(new Set(movie.showtimes.map((s) => s.date))).sort(),
-    [movie.showtimes],
+    () => Array.from(new Set(theaterFiltered.map((s) => s.date))).sort(),
+    [theaterFiltered],
   );
   const [selectedDate, setSelectedDate] = useState(dates[0]);
+  const activeDate = dates.includes(selectedDate ?? "") ? selectedDate : dates[0];
 
-  const showtimesForDate = movie.showtimes.filter((s) => s.date === selectedDate);
+  const showtimesForDate = theaterFiltered.filter((s) => s.date === activeDate);
 
   return (
     <div>
       <h2 className="mt-8 text-sm font-semibold uppercase tracking-wider text-zinc-400">
         Showtimes
       </h2>
+
+      {theaters.length > 1 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSelectedTheater("all")}
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              selectedTheater === "all"
+                ? "bg-zinc-900 text-white dark:bg-white dark:text-neutral-950"
+                : "border border-black/10 text-zinc-500 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-white"
+            }`}
+          >
+            All theaters
+          </button>
+          {theaters.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSelectedTheater(t.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                selectedTheater === t.id
+                  ? "bg-zinc-900 text-white dark:bg-white dark:text-neutral-950"
+                  : "border border-black/10 text-zinc-500 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-white"
+              }`}
+            >
+              {t.name} · {t.city}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mt-3 flex flex-wrap gap-2">
         {dates.map((date) => (
           <button
@@ -31,7 +76,7 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
             type="button"
             onClick={() => setSelectedDate(date)}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              date === selectedDate
+              date === activeDate
                 ? "bg-rose-500 text-white"
                 : "border border-black/10 text-zinc-500 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-400 dark:hover:border-white/30 dark:hover:text-white"
             }`}
@@ -57,6 +102,9 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
               {st.format}
             </span>
             <span className="text-[11px] text-zinc-500">{st.hall}</span>
+            {selectedTheater === "all" && st.theater && (
+              <span className="text-[10px] text-zinc-400 dark:text-zinc-600">{st.theater.name}</span>
+            )}
           </Link>
         ))}
       </div>

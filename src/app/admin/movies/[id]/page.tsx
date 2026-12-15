@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Movie } from "@/lib/types";
+import { Movie, Theater } from "@/lib/types";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -31,6 +31,8 @@ export default function EditMoviePage() {
   const [stTime, setStTime] = useState("");
   const [stFormat, setStFormat] = useState<(typeof FORMATS)[number]>("2D");
   const [stHall, setStHall] = useState("Hall 1");
+  const [stTheaterId, setStTheaterId] = useState("");
+  const [theaters, setTheaters] = useState<Theater[]>([]);
   const [addingShowtime, setAddingShowtime] = useState(false);
   const [showtimeError, setShowtimeError] = useState<string | null>(null);
 
@@ -52,6 +54,12 @@ export default function EditMoviePage() {
         setPosterUrl(m.posterUrl ?? "");
       })
       .finally(() => setLoading(false));
+    fetch("/api/theaters")
+      .then((res) => res.json())
+      .then((body) => {
+        setTheaters(body.theaters);
+        if (body.theaters[0]) setStTheaterId((prev) => prev || body.theaters[0].id);
+      });
   }, [id]);
 
   async function handleSave(e: React.FormEvent) {
@@ -89,7 +97,13 @@ export default function EditMoviePage() {
     const res = await fetch(`/api/admin/movies/${id}/showtimes`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: stDate, time: stTime, format: stFormat, hall: stHall }),
+      body: JSON.stringify({
+        date: stDate,
+        time: stTime,
+        format: stFormat,
+        hall: stHall,
+        theaterId: stTheaterId || null,
+      }),
     });
     const body = await res.json().catch(() => ({}));
     setAddingShowtime(false);
@@ -214,6 +228,7 @@ export default function EditMoviePage() {
                 <li key={s.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <span className="text-zinc-800 dark:text-zinc-200">
                     {s.date} · {s.time} · {s.format} · {s.hall}
+                    {s.theater && <span className="text-zinc-500"> · {s.theater.name}</span>}
                   </span>
                   <button
                     type="button"
@@ -266,6 +281,20 @@ export default function EditMoviePage() {
               required
               className="w-24 rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
             />
+          </Field>
+          <Field label="Theater">
+            <select
+              value={stTheaterId}
+              onChange={(e) => setStTheaterId(e.target.value)}
+              className="rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+            >
+              <option value="">— None —</option>
+              {theaters.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
           </Field>
           <button
             type="submit"

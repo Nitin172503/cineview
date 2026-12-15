@@ -20,7 +20,7 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { date, time, format, hall } = body;
+  const { date, time, format, hall, theaterId } = body;
   if (
     typeof date !== "string" ||
     typeof time !== "string" ||
@@ -33,6 +33,13 @@ export async function POST(
     return NextResponse.json({ error: "Invalid showtime" }, { status: 400 });
   }
 
-  const showtimeId = await createShowtime({ movieId, date, time, format, hall });
+  const showtimeId = await createShowtime({
+    movieId,
+    date,
+    time,
+    format,
+    hall,
+    theaterId: typeof theaterId === "string" && theaterId ? theaterId : null,
+  });
   return NextResponse.json({ id: showtimeId });
 }

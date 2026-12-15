@@ -1,14 +1,25 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, gt, gte, lte, isNull, inArray, ne, sql } from "drizzle-orm";
 import { getDb } from "./index";
-import { movies, showtimes, bookings, bookingSeats } from "./schema";
-import type { Movie, Showtime } from "@/lib/types";
+import {
+  movies,
+  showtimes,
+  bookings,
+  bookingSeats,
+  theaters,
+  seatHolds,
+  reviews,
+  bookingConcessions,
+} from "./schema";
+import type { Movie, Showtime, Theater } from "@/lib/types";
 import { TOTAL_SEATS } from "@/lib/seatLayout";
+import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
 
 export async function listMovies(): Promise<Movie[]> {
   const db = getDb();
   const rows = await db.select().from(movies);
+  const ratings = await getRatingsMap();
   const withShowtimes = await Promise.all(
-    rows.map((row) => attachShowtimes(row)),
+    rows.map((row) => attachShowtimes(row, ratings.get(row.id))),
   );
   return withShowtimes;
 }
@@ -17,16 +28,37 @@ export async function getMovieById(id: string): Promise<Movie | undefined> {
   const db = getDb();
   const [row] = await db.select().from(movies).where(eq(movies.id, id));
   if (!row) return undefined;
-  return attachShowtimes(row);
+  const ratings = await getRatingsMap(id);
+  return attachShowtimes(row, ratings.get(id));
+}
+
+async function getRatingsMap(
+  movieId?: string,
+): Promise<Map<string, { avg: number; count: number }>> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      movieId: reviews.movieId,
+      avg: sql<string>`avg(${reviews.rating})`,
+      count: sql<string>`count(*)`,
+    })
+    .from(reviews)
+    .where(movieId ? eq(reviews.movieId, movieId) : undefined)
+    .groupBy(reviews.movieId);
+  return new Map(
+    rows.map((r) => [r.movieId, { avg: Number(r.avg), count: Number(r.count) }]),
+  );
 }
 
 async function attachShowtimes(
   row: typeof movies.$inferSelect,
+  rating?: { avg: number; count: number },
 ): Promise<Movie> {
   const db = getDb();
   const sts = await db
-    .select()
+    .select({ showtime: showtimes, theater: theaters })
     .from(showtimes)
+    .leftJoin(theaters, eq(showtimes.theaterId, theaters.id))
     .where(eq(showtimes.movieId, row.id));
   return {
     id: row.id,
@@ -38,16 +70,36 @@ async function attachShowtimes(
     gradient: row.gradient,
     accent: row.accent,
     posterUrl: row.posterUrl ?? undefined,
+    avgRating: rating ? Math.round(rating.avg * 10) / 10 : undefined,
+    reviewCount: rating?.count,
     showtimes: sts.map(
-      (s): Showtime => ({
+      ({ showtime: s, theater: t }): Showtime => ({
         id: s.id,
         date: s.date,
         time: s.time,
         format: s.format as Showtime["format"],
         hall: s.hall,
+        theaterId: s.theaterId,
+        theater: t ?? undefined,
       }),
     ),
   };
+}
+
+export async function listTheaters(): Promise<Theater[]> {
+  const db = getDb();
+  return db.select().from(theaters);
+}
+
+export async function createTheater(input: Theater): Promise<void> {
+  const db = getDb();
+  await db.insert(theaters).values(input);
+}
+
+export async function deleteTheater(id: string): Promise<void> {
+  const db = getDb();
+  await db.update(showtimes).set({ theaterId: null }).where(eq(showtimes.theaterId, id));
+  await db.delete(theaters).where(eq(theaters.id, id));
 }
 
 export async function getShowtimeById(id: string) {
@@ -73,10 +125,12 @@ export interface CreateBookingInput {
   movieId: string;
   showtimeId: string;
   customerName: string;
-  // The final charged amount (seat subtotal + fees) -- stored as-is so the
-  // persisted booking always matches what the customer saw at checkout.
+  // The final charged amount (seat subtotal + fees + concessions) -- stored
+  // as-is so the persisted booking always matches what the customer saw at
+  // checkout.
   totalPrice: number;
   seats: { seatId: string; seatClass: string; price: number }[];
+  concessions?: { itemId: string; quantity: number; price: number }[];
 }
 
 export class SeatUnavailableError extends Error {
@@ -86,38 +140,54 @@ export class SeatUnavailableError extends Error {
   }
 }
 
-// Creating the booking row and every booking_seats row happens in one
-// atomic batch (the neon-http driver has no interactive db.transaction(),
-// but db.batch() sends every query in a single HTTP round trip that Neon
-// runs inside one server-side transaction). The booking_seats primary key
-// is (showtimeId, seatId), so if another request booked one of these seats
-// in the meantime, the batch fails with a unique-constraint violation and
-// nothing commits -- no seat is ever double-booked, even under concurrent
-// requests.
+// Creating the booking row and every booking_seats/booking_concessions row
+// happens in one atomic batch (the neon-http driver has no interactive
+// db.transaction(), but db.batch() sends every query in a single HTTP round
+// trip that Neon runs inside one server-side transaction). The
+// booking_seats primary key is (showtimeId, seatId), so if another request
+// booked one of these seats in the meantime, the batch fails with a
+// unique-constraint violation and nothing commits -- no seat is ever
+// double-booked, even under concurrent requests.
 export async function createBooking(input: CreateBookingInput) {
   const db = getDb();
   const bookingId = `CV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
-  try {
-    await db.batch([
-      db.insert(bookings).values({
-        id: bookingId,
-        userId: input.userId,
-        movieId: input.movieId,
+  const statements = [
+    db.insert(bookings).values({
+      id: bookingId,
+      userId: input.userId,
+      movieId: input.movieId,
+      showtimeId: input.showtimeId,
+      customerName: input.customerName,
+      totalPrice: input.totalPrice,
+    }),
+    db.insert(bookingSeats).values(
+      input.seats.map((s) => ({
         showtimeId: input.showtimeId,
-        customerName: input.customerName,
-        totalPrice: input.totalPrice,
-      }),
-      db.insert(bookingSeats).values(
-        input.seats.map((s) => ({
-          showtimeId: input.showtimeId,
-          seatId: s.seatId,
-          bookingId,
-          seatClass: s.seatClass,
-          price: s.price,
-        })),
-      ),
-    ]);
+        seatId: s.seatId,
+        bookingId,
+        seatClass: s.seatClass,
+        price: s.price,
+      })),
+    ),
+  ] as const;
+
+  try {
+    if (input.concessions?.length) {
+      await db.batch([
+        ...statements,
+        db.insert(bookingConcessions).values(
+          input.concessions.map((c) => ({
+            bookingId,
+            itemId: c.itemId,
+            quantity: c.quantity,
+            price: c.price,
+          })),
+        ),
+      ]);
+    } else {
+      await db.batch([...statements]);
+    }
   } catch (err) {
     if (isUniqueViolation(err)) {
       throw new SeatUnavailableError(input.seats.map((s) => s.seatId));
@@ -128,6 +198,15 @@ export async function createBooking(input: CreateBookingInput) {
   return { bookingId, totalPrice: input.totalPrice };
 }
 
+function withConcessions<T extends { itemId: string; quantity: number; price: number }>(
+  rows: T[],
+) {
+  return rows.map((c) => ({
+    ...c,
+    name: CONCESSION_ITEMS_BY_ID[c.itemId]?.name ?? c.itemId,
+  }));
+}
+
 export async function getBookingById(bookingId: string) {
   const db = getDb();
   const [booking] = await db
@@ -136,17 +215,23 @@ export async function getBookingById(bookingId: string) {
     .where(eq(bookings.id, bookingId));
   if (!booking) return undefined;
 
-  const seats = await db
-    .select()
-    .from(bookingSeats)
-    .where(
-      and(
-        eq(bookingSeats.bookingId, bookingId),
-        eq(bookingSeats.showtimeId, booking.showtimeId),
+  const [seats, concessions] = await Promise.all([
+    db
+      .select()
+      .from(bookingSeats)
+      .where(
+        and(
+          eq(bookingSeats.bookingId, bookingId),
+          eq(bookingSeats.showtimeId, booking.showtimeId),
+        ),
       ),
-    );
+    db
+      .select()
+      .from(bookingConcessions)
+      .where(eq(bookingConcessions.bookingId, bookingId)),
+  ]);
 
-  return { booking, seats };
+  return { booking, seats, concessions: withConcessions(concessions) };
 }
 
 export async function listBookingsForUser(userId: string) {
@@ -158,16 +243,22 @@ export async function listBookingsForUser(userId: string) {
 
   return Promise.all(
     rows.map(async (booking) => {
-      const seats = await db
-        .select()
-        .from(bookingSeats)
-        .where(
-          and(
-            eq(bookingSeats.bookingId, booking.id),
-            eq(bookingSeats.showtimeId, booking.showtimeId),
+      const [seats, concessions] = await Promise.all([
+        db
+          .select()
+          .from(bookingSeats)
+          .where(
+            and(
+              eq(bookingSeats.bookingId, booking.id),
+              eq(bookingSeats.showtimeId, booking.showtimeId),
+            ),
           ),
-        );
-      return { booking, seats };
+        db
+          .select()
+          .from(bookingConcessions)
+          .where(eq(bookingConcessions.bookingId, booking.id)),
+      ]);
+      return { booking, seats, concessions: withConcessions(concessions) };
     }),
   );
 }
@@ -280,12 +371,13 @@ export interface ShowtimeInput {
   time: string;
   format: "2D" | "3D" | "IMAX";
   hall: string;
+  theaterId?: string | null;
 }
 
 export async function createShowtime(input: ShowtimeInput): Promise<string> {
   const db = getDb();
   const id = `st-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  await db.insert(showtimes).values({ id, ...input });
+  await db.insert(showtimes).values({ id, ...input, theaterId: input.theaterId ?? null });
   return id;
 }
 
@@ -388,4 +480,216 @@ export async function getAdminStats() {
     perMovie,
     perShowtime,
   };
+}
+
+const HOLD_DURATION_MS = 5 * 60 * 1000;
+
+export class SeatHeldError extends Error {
+  constructor(public seatIds: string[]) {
+    super(`Seat(s) currently held by someone else: ${seatIds.join(", ")}`);
+    this.name = "SeatHeldError";
+  }
+}
+
+// Seats actively claimed (expiresAt in the future) by anyone other than
+// `holderId`, for a given showtime -- what the seat map should show as
+// "held" to everyone except the person holding them.
+export async function getActiveHeldSeatIds(
+  showtimeId: string,
+  holderId: string,
+): Promise<string[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ seatId: seatHolds.seatId })
+    .from(seatHolds)
+    .where(
+      and(
+        eq(seatHolds.showtimeId, showtimeId),
+        ne(seatHolds.holderId, holderId),
+        gt(seatHolds.expiresAt, new Date()),
+      ),
+    );
+  return rows.map((r) => r.seatId);
+}
+
+// Replaces holderId's full set of held seats for this showtime with
+// exactly `seatIds` (dropping any not in the new set, refreshing the TTL on
+// the rest) -- so the client can just POST its current selection on every
+// change. Rejects if any requested seat is already booked or actively held
+// by someone else.
+export async function setSeatHolds(
+  showtimeId: string,
+  holderId: string,
+  seatIds: string[],
+): Promise<void> {
+  const db = getDb();
+
+  if (seatIds.length > 0) {
+    const [booked, heldByOthers] = await Promise.all([
+      db
+        .select({ seatId: bookingSeats.seatId })
+        .from(bookingSeats)
+        .where(
+          and(
+            eq(bookingSeats.showtimeId, showtimeId),
+            inArray(bookingSeats.seatId, seatIds),
+          ),
+        ),
+      db
+        .select({ seatId: seatHolds.seatId })
+        .from(seatHolds)
+        .where(
+          and(
+            eq(seatHolds.showtimeId, showtimeId),
+            ne(seatHolds.holderId, holderId),
+            gt(seatHolds.expiresAt, new Date()),
+            inArray(seatHolds.seatId, seatIds),
+          ),
+        ),
+    ]);
+    const conflicts = [...booked, ...heldByOthers].map((r) => r.seatId);
+    if (conflicts.length > 0) {
+      throw new SeatHeldError(Array.from(new Set(conflicts)));
+    }
+  }
+
+  const expiresAt = new Date(Date.now() + HOLD_DURATION_MS);
+  await db
+    .delete(seatHolds)
+    .where(
+      and(
+        eq(seatHolds.showtimeId, showtimeId),
+        eq(seatHolds.holderId, holderId),
+      ),
+    );
+  if (seatIds.length > 0) {
+    await db.insert(seatHolds).values(
+      seatIds.map((seatId) => ({ showtimeId, seatId, holderId, expiresAt })),
+    );
+  }
+}
+
+export interface ReviewInput {
+  userId: string;
+  movieId: string;
+  customerName: string;
+  rating: number;
+  comment?: string;
+}
+
+export class NotEligibleToReviewError extends Error {
+  constructor() {
+    super("You can review a movie once you've attended a showtime of it.");
+    this.name = "NotEligibleToReviewError";
+  }
+}
+
+// Eligible once the user has a booking for this movie whose showtime has
+// already happened -- posting a review before watching isn't allowed.
+export async function canUserReviewMovie(
+  userId: string,
+  movieId: string,
+): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: bookings.id, showtimeId: bookings.showtimeId })
+    .from(bookings)
+    .where(and(eq(bookings.userId, userId), eq(bookings.movieId, movieId)));
+  if (rows.length === 0) return false;
+
+  const nowISO = new Date().toISOString();
+  for (const row of rows) {
+    const [st] = await db
+      .select({ date: showtimes.date, time: showtimes.time })
+      .from(showtimes)
+      .where(eq(showtimes.id, row.showtimeId));
+    if (st && `${st.date}T${st.time}` <= nowISO) return true;
+  }
+  return false;
+}
+
+export async function upsertReview(input: ReviewInput): Promise<void> {
+  const db = getDb();
+  const eligible = await canUserReviewMovie(input.userId, input.movieId);
+  if (!eligible) throw new NotEligibleToReviewError();
+
+  await db
+    .insert(reviews)
+    .values({
+      userId: input.userId,
+      movieId: input.movieId,
+      customerName: input.customerName,
+      rating: input.rating,
+      comment: input.comment,
+    })
+    .onConflictDoUpdate({
+      target: [reviews.userId, reviews.movieId],
+      set: {
+        rating: input.rating,
+        comment: input.comment,
+        customerName: input.customerName,
+      },
+    });
+}
+
+export async function getMovieReviews(movieId: string) {
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(reviews)
+    .where(eq(reviews.movieId, movieId))
+    .orderBy(sql`${reviews.createdAt} desc`);
+  return rows;
+}
+
+// Bookings for a showtime starting within the next REMINDER_WINDOW, with no
+// reminder sent yet -- the cron job's work queue. Joins the user's email
+// straight out of neon_auth (Managed Better Auth's own schema) since there's
+// no live session to read it from here.
+export async function getBookingsNeedingReminders() {
+  const db = getDb();
+  const now = new Date();
+  const windowStart = now.toISOString();
+  const windowEnd = new Date(now.getTime() + 2 * 60 * 60 * 1000).toISOString();
+
+  const rows = await db
+    .select({
+      booking: bookings,
+      showtime: showtimes,
+      movieTitle: movies.title,
+    })
+    .from(bookings)
+    .innerJoin(showtimes, eq(bookings.showtimeId, showtimes.id))
+    .innerJoin(movies, eq(bookings.movieId, movies.id))
+    .where(
+      and(
+        isNull(bookings.reminderSentAt),
+        gte(sql`${showtimes.date} || 'T' || ${showtimes.time}`, windowStart),
+        lte(sql`${showtimes.date} || 'T' || ${showtimes.time}`, windowEnd),
+      ),
+    );
+
+  const withEmails = await Promise.all(
+    rows.map(async (row) => {
+      const email = await getUserEmail(row.booking.userId);
+      return { ...row, email };
+    }),
+  );
+  return withEmails.filter((r): r is typeof r & { email: string } => Boolean(r.email));
+}
+
+export async function markReminderSent(bookingId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .update(bookings)
+    .set({ reminderSentAt: new Date() })
+    .where(eq(bookings.id, bookingId));
+}
+
+async function getUserEmail(userId: string): Promise<string | null> {
+  const db = getDb();
+  const rows = await db.execute<{ email: string }>(
+    sql`select email from neon_auth."user" where id::text = ${userId} limit 1`,
+  );
+  return rows.rows[0]?.email ?? null;
 }

@@ -25,6 +25,7 @@ export async function GET(
   return NextResponse.json({
     booking: result.booking,
     seats: result.seats,
+    concessions: result.concessions,
     movie,
     showtime,
   });

@@ -84,7 +84,14 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
                 <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {movie.title}
                 </p>
-                <p className="text-xs text-zinc-500">{movie.duration}</p>
+                <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+                  <span>{movie.duration}</span>
+                  {movie.avgRating !== undefined && (
+                    <span className="text-amber-500 dark:text-amber-400">
+                      ★ {movie.avgRating.toFixed(1)}
+                    </span>
+                  )}
+                </p>
               </div>
             </Link>
           ))}

@@ -1,27 +1,103 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { saveBookingDraft } from "@/lib/bookingStore";
+import { useToast } from "@/components/ui/ToastProvider";
 import SeatMap from "./SeatMap";
 import ScreenPreview from "./ScreenPreview";
 import TheaterOverview3D from "./TheaterOverview3D";
 
 const MAX_SEATS = 8;
+// How often the seat map polls for other shoppers' picks and new bookings --
+// frequent enough to feel live, light enough not to hammer the API.
+const POLL_MS = 4000;
 
 export default function SeatSelectionClient({
   movie,
   showtime,
-  seats,
+  seats: initialSeats,
 }: {
   movie: Movie;
   showtime: Showtime;
   seats: Seat[];
 }) {
   const router = useRouter();
+  const showToast = useToast();
+  const [seats, setSeats] = useState(initialSeats);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectedIdsRef = useRef<string[]>([]);
+  useEffect(() => {
+    selectedIdsRef.current = selectedIds;
+  }, [selectedIds]);
+
+  // Poll the showtime for booked/held-by-others seats so two shoppers
+  // picking at once see each other's picks instead of only finding out at
+  // checkout.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetch(`/api/showtimes/${showtime.id}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((body: { seats: Seat[] } | null) => {
+          if (!body) return;
+          // Never let a poll show one of our own selected seats as "held" --
+          // the server already excludes our holder id, but a selection made
+          // in between two polls could still race it by a beat.
+          setSeats(
+            body.seats.map((s) =>
+              selectedIdsRef.current.includes(s.id) && s.status === "held"
+                ? { ...s, status: "available" as const }
+                : s,
+            ),
+          );
+        })
+        .catch(() => {});
+    }, POLL_MS);
+    return () => clearInterval(interval);
+  }, [showtime.id]);
+
+  // Debounced: claim exactly the currently-selected seats as "held" by us,
+  // so other shoppers' seat maps pick it up on their next poll. Also
+  // releases a hold the instant a seat is deselected (an empty array clears
+  // everything).
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      fetch(`/api/showtimes/${showtime.id}/hold`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seatIds: selectedIds }),
+      })
+        .then((res) => (res.ok ? null : res.json()))
+        .then((body: { seatIds?: string[] } | null) => {
+          if (!body?.seatIds?.length) return;
+          const taken = new Set(body.seatIds);
+          setSelectedIds((prev) => prev.filter((id) => !taken.has(id)));
+          setSeats((prev) =>
+            prev.map((s) => (taken.has(s.id) ? { ...s, status: "held" as const } : s)),
+          );
+          showToast("Someone else just took a seat you picked", "error");
+        })
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIds, showtime.id]);
+
+  // Best-effort: release our holds immediately on leaving the page, rather
+  // than waiting out the TTL.
+  useEffect(() => {
+    return () => {
+      if (selectedIdsRef.current.length === 0) return;
+      fetch(`/api/showtimes/${showtime.id}/hold`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seatIds: [] }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+  }, [showtime.id]);
 
   const selectedSeats = useMemo(
     () =>
@@ -64,6 +140,7 @@ export default function SeatSelectionClient({
       <div className="mb-6">
         <p className="text-sm text-zinc-500">
           {movie.title} · {showtime.format} · {showtime.hall}
+          {showtime.theater && ` · ${showtime.theater.name}`}
         </p>
         <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Choose your seats</h1>
       </div>

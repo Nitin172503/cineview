@@ -1,9 +1,18 @@
 import { getDb } from "../src/db";
-import { movies, showtimes } from "../src/db/schema";
+import { movies, showtimes, theaters } from "../src/db/schema";
 import { MOVIES } from "../src/lib/movies";
+import { THEATERS } from "../src/lib/theaters";
 
 async function main() {
   const db = getDb();
+
+  console.log(`Seeding ${THEATERS.length} theaters...`);
+  for (const theater of THEATERS) {
+    await db
+      .insert(theaters)
+      .values(theater)
+      .onConflictDoUpdate({ target: theaters.id, set: theater });
+  }
 
   console.log(`Seeding ${MOVIES.length} movies...`);
   for (const movie of MOVIES) {
@@ -44,12 +53,19 @@ async function main() {
           time: st.time,
           format: st.format,
           hall: st.hall,
+          theaterId: st.theaterId,
         })
         // Re-running the seed refreshes the date to "today" rather than
         // silently keeping whatever day the showtime was first seeded on.
         .onConflictDoUpdate({
           target: showtimes.id,
-          set: { date: st.date, time: st.time, format: st.format, hall: st.hall },
+          set: {
+            date: st.date,
+            time: st.time,
+            format: st.format,
+            hall: st.hall,
+            theaterId: st.theaterId,
+          },
         });
     }
   }

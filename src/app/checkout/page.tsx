@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
+import { CONCESSION_ITEMS } from "@/lib/concessions";
 import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
@@ -26,6 +27,7 @@ export default function CheckoutPage() {
   const [name, setName] = useState("");
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [concessions, setConcessions] = useState<Record<string, number>>({});
 
   useEffect(() => {
     // sessionStorage is a browser-only external store; read it once on mount.
@@ -57,7 +59,20 @@ export default function CheckoutPage() {
     0,
   );
   const fees = selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
-  const grandTotal = subtotal + fees;
+  const concessionsTotal = CONCESSION_ITEMS.reduce(
+    (sum, item) => sum + item.price * (concessions[item.id] ?? 0),
+    0,
+  );
+  const grandTotal = subtotal + fees + concessionsTotal;
+
+  function setQty(itemId: string, qty: number) {
+    setConcessions((prev) => {
+      const next = { ...prev };
+      if (qty <= 0) delete next[itemId];
+      else next[itemId] = Math.min(qty, 10);
+      return next;
+    });
+  }
 
   if (seatIds !== null && (seatIds.length === 0 || (data && selectedSeats.length === 0))) {
     return (
@@ -108,6 +123,10 @@ export default function CheckoutPage() {
           showtimeId: showtime.id,
           seatIds,
           customerName: name,
+          concessions: Object.entries(concessions).map(([itemId, quantity]) => ({
+            itemId,
+            quantity,
+          })),
         }),
       });
       const body = await res.json();
@@ -130,6 +149,7 @@ export default function CheckoutPage() {
       <p className="mt-1 text-sm text-zinc-500">
         {movie.title} · {showtime.date} · {showtime.time} · {showtime.format} ·{" "}
         {showtime.hall}
+        {showtime.theater && ` · ${showtime.theater.name}`}
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
@@ -155,6 +175,48 @@ export default function CheckoutPage() {
                   </span>
                 </li>
               ))}
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Concessions
+            </h2>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-600">Optional — skip the line at the stand.</p>
+            <ul className="mt-3 divide-y divide-black/5 dark:divide-white/5">
+              {CONCESSION_ITEMS.map((item) => {
+                const qty = concessions[item.id] ?? 0;
+                return (
+                  <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm text-zinc-800 dark:text-zinc-200">
+                        {item.emoji} {item.name}
+                      </p>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-600">
+                        ${item.price} · {item.description}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setQty(item.id, qty - 1)}
+                        disabled={qty === 0}
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-black/10 text-sm text-zinc-600 hover:border-black/30 disabled:opacity-30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+                      >
+                        −
+                      </button>
+                      <span className="w-4 text-center text-sm text-zinc-800 dark:text-zinc-200">{qty}</span>
+                      <button
+                        type="button"
+                        onClick={() => setQty(item.id, qty + 1)}
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-black/10 text-sm text-zinc-600 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -197,6 +259,7 @@ export default function CheckoutPage() {
             <div className="space-y-1.5 text-sm">
               <Row label="Tickets" value={`$${subtotal}`} />
               <Row label="Convenience fee" value={`$${fees}`} />
+              {concessionsTotal > 0 && <Row label="Concessions" value={`$${concessionsTotal}`} />}
               <div className="my-2 border-t border-black/10 dark:border-white/10" />
               <Row label="Total" value={`$${grandTotal}`} bold />
             </div>
