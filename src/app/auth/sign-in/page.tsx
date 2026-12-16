@@ -18,6 +18,7 @@ function SignInForm() {
   const redirectTo = useSearchParams().get("redirectTo") || "/";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,14 +26,26 @@ function SignInForm() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-    const { error } = await authClient.signIn.email({ email, password });
+    const { error } = await authClient.signIn.email({
+      email: email.trim(),
+      password,
+    });
     if (error) {
-      setError(error.message ?? "Invalid email or password");
+      setError(
+        error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD"
+          ? "That email or password doesn't match an account."
+          : (error.message ?? "Couldn't sign you in — please try again."),
+      );
       setLoading(false);
       return;
     }
     router.push(redirectTo.startsWith("/") ? redirectTo : "/");
   }
+
+  const signUpHref =
+    redirectTo !== "/"
+      ? `/auth/sign-up?redirectTo=${encodeURIComponent(redirectTo)}`
+      : "/auth/sign-up";
 
   return (
     <div className="mx-auto flex max-w-sm flex-col px-4 py-20 sm:px-6">
@@ -54,13 +67,22 @@ function SignInForm() {
         </label>
         <label className="text-sm text-zinc-600 dark:text-zinc-400">
           Password
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-black/10 bg-zinc-100 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
-          />
+          <div className="relative mt-1">
+            <input
+              type={showPassword ? "text" : "password"}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-black/10 bg-zinc-100 px-3 py-2 pr-16 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+            >
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
         </label>
         {error && <p className="text-sm text-rose-400">{error}</p>}
         <button
@@ -74,7 +96,7 @@ function SignInForm() {
 
       <p className="mt-6 text-center text-sm text-zinc-500">
         No account?{" "}
-        <Link href="/auth/sign-up" className="text-rose-400 hover:text-rose-300">
+        <Link href={signUpHref} className="text-rose-400 hover:text-rose-300">
           Sign up
         </Link>
       </p>

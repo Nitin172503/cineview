@@ -43,7 +43,7 @@ export default function BookingsPage() {
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <p className="text-zinc-600 dark:text-zinc-400">Sign in to see your bookings.</p>
         <Link
-          href="/auth/sign-in"
+          href="/auth/sign-in?redirectTo=/bookings"
           className="mt-4 inline-block rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400"
         >
           Sign in
