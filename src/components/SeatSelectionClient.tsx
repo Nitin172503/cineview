@@ -6,6 +6,7 @@ import { Movie, Seat, Showtime } from "@/lib/types";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { saveBookingDraft } from "@/lib/bookingStore";
 import { useToast } from "@/components/ui/ToastProvider";
+import { authClient } from "@/lib/auth/client";
 import SeatMap from "./SeatMap";
 import ScreenPreview from "./ScreenPreview";
 import TheaterOverview3D from "./TheaterOverview3D";
@@ -26,12 +27,24 @@ export default function SeatSelectionClient({
 }) {
   const router = useRouter();
   const showToast = useToast();
+  const { data: session } = authClient.useSession();
   const [seats, setSeats] = useState(initialSeats);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectedIdsRef = useRef<string[]>([]);
+  const [onWaitlist, setOnWaitlist] = useState(false);
+  const [joiningWaitlist, setJoiningWaitlist] = useState(false);
   useEffect(() => {
     selectedIdsRef.current = selectedIds;
   }, [selectedIds]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch(`/api/showtimes/${showtime.id}/waitlist`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (body) setOnWaitlist(body.onWaitlist);
+      });
+  }, [session, showtime.id]);
 
   // Poll the showtime for booked/held-by-others seats so two shoppers
   // picking at once see each other's picks instead of only finding out at
@@ -108,6 +121,7 @@ export default function SeatSelectionClient({
   );
 
   const previewSeat = selectedSeats[selectedSeats.length - 1] ?? null;
+  const isSoldOut = seats.length > 0 && seats.every((s) => s.status === "booked");
 
   const total = selectedSeats.reduce(
     (sum, seat) => sum + SEAT_CLASSES[seat.classId].price,
@@ -124,6 +138,30 @@ export default function SeatSelectionClient({
     );
   }
 
+  async function joinWaitlist() {
+    setJoiningWaitlist(true);
+    try {
+      const res = await fetch(`/api/showtimes/${showtime.id}/waitlist`, { method: "POST" });
+      if (res.ok) {
+        setOnWaitlist(true);
+        showToast("We'll email you if a seat opens up");
+      } else {
+        showToast("Couldn't join the waitlist", "error");
+      }
+    } finally {
+      setJoiningWaitlist(false);
+    }
+  }
+
+  async function share() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast("Link copied — anyone with it can pick seats alongside you");
+    } catch {
+      showToast("Couldn't copy the link", "error");
+    }
+  }
+
   function proceed() {
     saveBookingDraft({
       movieId: movie.id,
@@ -137,13 +175,40 @@ export default function SeatSelectionClient({
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6 lg:pb-8">
-      <div className="mb-6">
-        <p className="text-sm text-zinc-500">
-          {movie.title} · {showtime.format} · {showtime.hall}
-          {showtime.theater && ` · ${showtime.theater.name}`}
-        </p>
-        <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Choose your seats</h1>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-sm text-zinc-500">
+            {movie.title} · {showtime.format} · {showtime.hall}
+            {showtime.theater && ` · ${showtime.theater.name}`}
+          </p>
+          <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Choose your seats</h1>
+        </div>
+        <button
+          type="button"
+          onClick={share}
+          className="mt-1 flex shrink-0 items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-sm font-medium text-zinc-600 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+        >
+          Share
+        </button>
       </div>
+
+      {isSoldOut && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          <span>This showtime is sold out.</span>
+          {session?.user ? (
+            <button
+              type="button"
+              onClick={joinWaitlist}
+              disabled={onWaitlist || joiningWaitlist}
+              className="shrink-0 rounded-lg border border-amber-500/40 px-3 py-1.5 text-sm font-medium hover:bg-amber-400/10 disabled:cursor-default disabled:opacity-70"
+            >
+              {onWaitlist ? "You're on the waitlist" : joiningWaitlist ? "Joining…" : "Notify me if a seat opens up"}
+            </button>
+          ) : (
+            <span className="text-amber-700/80 dark:text-amber-300/80">Sign in to get notified if a seat opens up.</span>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="min-w-0 rounded-2xl border border-black/10 bg-zinc-50/60 p-6 dark:border-white/10 dark:bg-neutral-950/60">

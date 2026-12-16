@@ -89,11 +89,11 @@ export default function SeatMap({
                                 >
                                   <button
                                     type="button"
-                                    title={`${seat.id} · ${cls.label}${isBooked ? " · booked" : isHeld ? " · someone else is deciding on this seat" : ""}${nearAc ? " · near AC vent" : ""}`}
+                                    title={`${seat.id} · ${cls.label}${seat.accessible ? " · wheelchair accessible" : ""}${isBooked ? " · booked" : isHeld ? " · someone else is deciding on this seat" : ""}${nearAc ? " · near AC vent" : ""}`}
                                     disabled={disabled}
                                     onClick={() => onToggle(seat)}
                                     className={[
-                                      "h-5 w-6 rounded-t-md rounded-b-sm text-[9px] font-medium transition-all",
+                                      "relative h-5 w-6 rounded-t-md rounded-b-sm text-[9px] font-medium transition-all",
                                       isBooked
                                         ? "cursor-not-allowed bg-zinc-300 text-zinc-400 dark:bg-neutral-800 dark:text-neutral-700"
                                         : isHeld
@@ -104,7 +104,13 @@ export default function SeatMap({
                                                 disabled ? "cursor-not-allowed opacity-40" : ""
                                               }`,
                                     ].join(" ")}
-                                  />
+                                  >
+                                    {seat.accessible && !isBooked && (
+                                      <span className="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 text-[8px] leading-none text-sky-500 dark:text-sky-300">
+                                        ♿
+                                      </span>
+                                    )}
+                                  </button>
                                 </div>
                               );
                             })}
@@ -137,6 +143,10 @@ export default function SeatMap({
         <div className="flex items-center gap-1.5">
           <SnowflakeIcon className="h-3.5 w-3.5 text-sky-400" />
           <span>Near AC vent — bring a light layer</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm text-sky-500 dark:text-sky-300">♿</span>
+          <span>Wheelchair accessible</span>
         </div>
       </div>
     </div>

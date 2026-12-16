@@ -28,6 +28,21 @@ export default function CheckoutPage() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [concessions, setConcessions] = useState<Record<string, number>>({});
+  const [promoInput, setPromoInput] = useState("");
+  const [promo, setPromo] = useState<{ code: string; type: "percent" | "flat"; value: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checkingPromo, setCheckingPromo] = useState(false);
+  const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [redeemPoints, setRedeemPoints] = useState(false);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch("/api/loyalty")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (body) setLoyaltyPoints(body.points);
+      });
+  }, [session]);
 
   useEffect(() => {
     // sessionStorage is a browser-only external store; read it once on mount.
@@ -63,7 +78,43 @@ export default function CheckoutPage() {
     (sum, item) => sum + item.price * (concessions[item.id] ?? 0),
     0,
   );
-  const grandTotal = subtotal + fees + concessionsTotal;
+  const preDiscountTotal = subtotal + fees + concessionsTotal;
+  const promoDiscount = promo
+    ? promo.type === "percent"
+      ? Math.round((preDiscountTotal * promo.value) / 100)
+      : Math.min(promo.value, preDiscountTotal)
+    : 0;
+  const maxPointsUsable = Math.min(
+    loyaltyPoints,
+    Math.max(preDiscountTotal - promoDiscount, 0) * 100,
+  );
+  const pointsToRedeem = redeemPoints ? maxPointsUsable : 0;
+  const pointsDiscount = Math.floor(pointsToRedeem / 100);
+  const grandTotal = Math.max(preDiscountTotal - promoDiscount - pointsDiscount, 0);
+
+  async function handleApplyPromo() {
+    if (!promoInput.trim()) return;
+    setCheckingPromo(true);
+    setPromoError(null);
+    try {
+      const res = await fetch("/api/promo/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: promoInput }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        setPromoError(body.error ?? "Invalid code");
+        setPromo(null);
+        return;
+      }
+      setPromo(body);
+    } catch {
+      setPromoError("Network error — please try again");
+    } finally {
+      setCheckingPromo(false);
+    }
+  }
 
   function setQty(itemId: string, qty: number) {
     setConcessions((prev) => {
@@ -127,6 +178,8 @@ export default function CheckoutPage() {
             itemId,
             quantity,
           })),
+          promoCode: promo?.code,
+          pointsToRedeem,
         }),
       });
       const body = await res.json();
@@ -222,6 +275,62 @@ export default function CheckoutPage() {
 
           <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              Promo code
+            </h2>
+            {promo ? (
+              <div className="mt-3 flex items-center justify-between rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300">
+                <span>
+                  {promo.code} applied ·{" "}
+                  {promo.type === "percent" ? `${promo.value}% off` : `$${promo.value} off`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromo(null);
+                    setPromoInput("");
+                  }}
+                  className="text-xs underline"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  placeholder="SAVE10"
+                  className="w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm uppercase text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyPromo}
+                  disabled={checkingPromo || !promoInput.trim()}
+                  className="shrink-0 rounded-lg border border-black/10 px-3 py-2 text-sm font-medium text-zinc-700 hover:border-black/30 disabled:opacity-50 dark:border-white/10 dark:text-zinc-300"
+                >
+                  {checkingPromo ? "Checking…" : "Apply"}
+                </button>
+              </div>
+            )}
+            {promoError && <p className="mt-1.5 text-sm text-rose-400">{promoError}</p>}
+
+            {loyaltyPoints > 0 && (
+              <label className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-700 dark:text-zinc-300">
+                <span>
+                  Use {maxPointsUsable} of your {loyaltyPoints} points (−${pointsDiscount})
+                </span>
+                <input
+                  type="checkbox"
+                  checked={redeemPoints}
+                  onChange={(e) => setRedeemPoints(e.target.checked)}
+                  className="h-4 w-4"
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
               Contact
             </h2>
             <label className="mt-3 block text-sm text-zinc-600 dark:text-zinc-400">
@@ -260,6 +369,8 @@ export default function CheckoutPage() {
               <Row label="Tickets" value={`$${subtotal}`} />
               <Row label="Convenience fee" value={`$${fees}`} />
               {concessionsTotal > 0 && <Row label="Concessions" value={`$${concessionsTotal}`} />}
+              {promoDiscount > 0 && <Row label={`Promo (${promo!.code})`} value={`−$${promoDiscount}`} />}
+              {pointsDiscount > 0 && <Row label="Points redeemed" value={`−$${pointsDiscount}`} />}
               <div className="my-2 border-t border-black/10 dark:border-white/10" />
               <Row label="Total" value={`$${grandTotal}`} bold />
             </div>

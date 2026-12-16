@@ -20,6 +20,7 @@ export interface Seat {
   colOffsetFromCenter: number; // negative = left of center, positive = right
   classId: SeatClassId;
   status: "available" | "booked" | "held";
+  accessible: boolean;
 }
 
 export interface Theater {
@@ -52,6 +53,8 @@ export interface Movie {
   showtimes: Showtime[];
   avgRating?: number;
   reviewCount?: number;
+  trailerKey?: string; // YouTube video id
+  releaseDate?: string; // e.g. "2027-02-14" -- set on a Coming Soon movie
 }
 
 export interface BookingDraft {

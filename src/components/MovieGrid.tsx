@@ -1,6 +1,7 @@
 import { listMovies } from "@/db/queries";
 import HomeHero from "@/components/HomeHero";
 import MovieBrowser from "@/components/MovieBrowser";
+import ComingSoonSection from "@/components/ComingSoonSection";
 
 export default async function MovieGrid() {
   const movies = await listMovies();
@@ -10,6 +11,7 @@ export default async function MovieGrid() {
     <>
       {featured && <HomeHero movie={featured} />}
       <MovieBrowser movies={movies} />
+      <ComingSoonSection />
     </>
   );
 }

@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getWaitlistNotifications, markWaitlistNotified } from "@/db/queries";
+import { sendWaitlistAvailableEmail } from "@/lib/email";
+
+// Invoked on a schedule (see vercel.json) -- a public path, so it only does
+// anything for a caller holding CRON_SECRET.
+export async function GET(request: NextRequest) {
+  const secret = process.env.CRON_SECRET;
+  const authHeader = request.headers.get("authorization");
+  if (!secret || authHeader !== `Bearer ${secret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const due = await getWaitlistNotifications();
+  let sent = 0;
+  for (const row of due) {
+    await sendWaitlistAvailableEmail({
+      to: row.email,
+      movieTitle: row.movieTitle,
+      date: row.showtime.date,
+      time: row.showtime.time,
+      showtimeId: row.showtimeId,
+    });
+    await markWaitlistNotified(row.showtimeId, row.userId);
+    sent++;
+  }
+
+  return NextResponse.json({ checked: due.length, sent });
+}

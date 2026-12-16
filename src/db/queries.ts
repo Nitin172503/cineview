@@ -9,6 +9,10 @@ import {
   seatHolds,
   reviews,
   bookingConcessions,
+  loyaltyAccounts,
+  promoCodes,
+  showtimeWaitlist,
+  movieNotify,
 } from "./schema";
 import type { Movie, Showtime, Theater } from "@/lib/types";
 import { TOTAL_SEATS } from "@/lib/seatLayout";
@@ -70,6 +74,7 @@ async function attachShowtimes(
     gradient: row.gradient,
     accent: row.accent,
     posterUrl: row.posterUrl ?? undefined,
+    trailerKey: row.trailerKey ?? undefined,
     avgRating: rating ? Math.round(rating.avg * 10) / 10 : undefined,
     reviewCount: rating?.count,
     showtimes: sts.map(
@@ -125,12 +130,16 @@ export interface CreateBookingInput {
   movieId: string;
   showtimeId: string;
   customerName: string;
-  // The final charged amount (seat subtotal + fees + concessions) -- stored
-  // as-is so the persisted booking always matches what the customer saw at
-  // checkout.
+  // The final charged amount (seat subtotal + fees + concessions, minus any
+  // promo/points discount) -- stored as-is so the persisted booking always
+  // matches what the customer saw at checkout.
   totalPrice: number;
   seats: { seatId: string; seatClass: string; price: number }[];
   concessions?: { itemId: string; quantity: number; price: number }[];
+  promoCode?: string;
+  discount?: number;
+  pointsRedeemed?: number;
+  pointsEarned?: number;
 }
 
 export class SeatUnavailableError extends Error {
@@ -152,6 +161,10 @@ export async function createBooking(input: CreateBookingInput) {
   const db = getDb();
   const bookingId = `CV-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 
+  const pointsRedeemed = input.pointsRedeemed ?? 0;
+  const pointsEarned = input.pointsEarned ?? 0;
+  const pointsDelta = pointsEarned - pointsRedeemed;
+
   const statements = [
     db.insert(bookings).values({
       id: bookingId,
@@ -160,6 +173,10 @@ export async function createBooking(input: CreateBookingInput) {
       showtimeId: input.showtimeId,
       customerName: input.customerName,
       totalPrice: input.totalPrice,
+      promoCode: input.promoCode,
+      discount: input.discount ?? 0,
+      pointsRedeemed,
+      pointsEarned,
     }),
     db.insert(bookingSeats).values(
       input.seats.map((s) => ({
@@ -172,19 +189,42 @@ export async function createBooking(input: CreateBookingInput) {
     ),
   ] as const;
 
+  const extraStatements = [];
+  if (input.concessions?.length) {
+    extraStatements.push(
+      db.insert(bookingConcessions).values(
+        input.concessions.map((c) => ({
+          bookingId,
+          itemId: c.itemId,
+          quantity: c.quantity,
+          price: c.price,
+        })),
+      ),
+    );
+  }
+  if (pointsDelta !== 0) {
+    extraStatements.push(
+      db
+        .insert(loyaltyAccounts)
+        .values({ userId: input.userId, points: Math.max(pointsDelta, 0) })
+        .onConflictDoUpdate({
+          target: loyaltyAccounts.userId,
+          set: { points: sql`greatest(0, ${loyaltyAccounts.points} + ${pointsDelta})` },
+        }),
+    );
+  }
+  if (input.promoCode) {
+    extraStatements.push(
+      db
+        .update(promoCodes)
+        .set({ usesCount: sql`${promoCodes.usesCount} + 1` })
+        .where(eq(promoCodes.code, input.promoCode)),
+    );
+  }
+
   try {
-    if (input.concessions?.length) {
-      await db.batch([
-        ...statements,
-        db.insert(bookingConcessions).values(
-          input.concessions.map((c) => ({
-            bookingId,
-            itemId: c.itemId,
-            quantity: c.quantity,
-            price: c.price,
-          })),
-        ),
-      ]);
+    if (extraStatements.length > 0) {
+      await db.batch([...statements, ...extraStatements] as const);
     } else {
       await db.batch([...statements]);
     }
@@ -473,12 +513,42 @@ export async function getAdminStats() {
     })
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`));
 
+  const revenueByDayMap = new Map<string, number>();
+  for (const b of allBookings) {
+    const day = b.createdAt.toISOString().slice(0, 10);
+    revenueByDayMap.set(day, (revenueByDayMap.get(day) ?? 0) + b.totalPrice);
+  }
+  const revenueByDay = Array.from(revenueByDayMap.entries())
+    .map(([day, revenue]) => ({ day, revenue }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+
+  const totalSeatCapacity = allShowtimes.length * TOTAL_SEATS;
+  const overallOccupancyPct =
+    totalSeatCapacity > 0
+      ? Math.round((allBookingSeats.length / totalSeatCapacity) * 100)
+      : 0;
+
+  const avgRatingByMovie = await getRatingsMap();
+  const topRated = allMovies
+    .map((m) => ({
+      id: m.id,
+      title: m.title,
+      avgRating: avgRatingByMovie.get(m.id)?.avg ?? 0,
+      reviewCount: avgRatingByMovie.get(m.id)?.count ?? 0,
+    }))
+    .filter((m) => m.reviewCount > 0)
+    .sort((a, b) => b.avgRating - a.avgRating)
+    .slice(0, 5);
+
   return {
     totalBookings: allBookings.length,
     totalRevenue,
     totalSeatsSold: allBookingSeats.length,
+    overallOccupancyPct,
     perMovie,
     perShowtime,
+    revenueByDay,
+    topRated,
   };
 }
 
@@ -692,4 +762,164 @@ async function getUserEmail(userId: string): Promise<string | null> {
     sql`select email from neon_auth."user" where id::text = ${userId} limit 1`,
   );
   return rows.rows[0]?.email ?? null;
+}
+
+// --- Loyalty points -------------------------------------------------------
+// 1 point earned per dollar of the final (post-discount) charge; 100 points
+// redeem for $1 off at checkout.
+export const POINTS_PER_DOLLAR = 1;
+export const POINTS_PER_DOLLAR_REDEEMED = 100;
+
+export async function getLoyaltyPoints(userId: string): Promise<number> {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(loyaltyAccounts)
+    .where(eq(loyaltyAccounts.userId, userId));
+  return row?.points ?? 0;
+}
+
+// --- Promo codes ------------------------------------------------------------
+export interface ValidPromoCode {
+  code: string;
+  type: "percent" | "flat";
+  value: number;
+}
+
+export class InvalidPromoCodeError extends Error {
+  constructor() {
+    super("That promo code isn't valid or has expired.");
+    this.name = "InvalidPromoCodeError";
+  }
+}
+
+export async function validatePromoCode(rawCode: string): Promise<ValidPromoCode> {
+  const db = getDb();
+  const code = rawCode.trim().toUpperCase();
+  const [row] = await db.select().from(promoCodes).where(eq(promoCodes.code, code));
+  if (
+    !row ||
+    !row.active ||
+    (row.expiresAt && row.expiresAt.getTime() < Date.now()) ||
+    (row.maxUses != null && row.usesCount >= row.maxUses)
+  ) {
+    throw new InvalidPromoCodeError();
+  }
+  return { code: row.code, type: row.type as "percent" | "flat", value: row.value };
+}
+
+export interface PromoCodeInput {
+  code: string;
+  type: "percent" | "flat";
+  value: number;
+  maxUses?: number | null;
+  expiresAt?: Date | null;
+}
+
+export async function listPromoCodes() {
+  const db = getDb();
+  return db.select().from(promoCodes);
+}
+
+export async function createPromoCode(input: PromoCodeInput): Promise<void> {
+  const db = getDb();
+  await db.insert(promoCodes).values({
+    code: input.code.trim().toUpperCase(),
+    type: input.type,
+    value: input.value,
+    maxUses: input.maxUses ?? null,
+    expiresAt: input.expiresAt ?? null,
+  });
+}
+
+export async function setPromoCodeActive(code: string, active: boolean): Promise<void> {
+  const db = getDb();
+  await db.update(promoCodes).set({ active }).where(eq(promoCodes.code, code));
+}
+
+export async function deletePromoCode(code: string): Promise<void> {
+  const db = getDb();
+  await db.delete(promoCodes).where(eq(promoCodes.code, code));
+}
+
+// --- Waitlist (sold-out showtime alerts) ------------------------------------
+export async function joinShowtimeWaitlist(showtimeId: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(showtimeWaitlist)
+    .values({ showtimeId, userId })
+    .onConflictDoNothing();
+}
+
+export async function isOnShowtimeWaitlist(
+  showtimeId: string,
+  userId: string,
+): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ userId: showtimeWaitlist.userId })
+    .from(showtimeWaitlist)
+    .where(
+      and(eq(showtimeWaitlist.showtimeId, showtimeId), eq(showtimeWaitlist.userId, userId)),
+    );
+  return Boolean(row);
+}
+
+// Showtimes that are completely sold out (every seat booked, ignoring active
+// holds) with at least one un-notified waitlist signup -- the waitlist
+// cron's work queue.
+export async function getWaitlistNotifications() {
+  const db = getDb();
+  const rows = await db
+    .select({
+      showtimeId: showtimeWaitlist.showtimeId,
+      userId: showtimeWaitlist.userId,
+      showtime: showtimes,
+      movieTitle: movies.title,
+    })
+    .from(showtimeWaitlist)
+    .innerJoin(showtimes, eq(showtimeWaitlist.showtimeId, showtimes.id))
+    .innerJoin(movies, eq(showtimes.movieId, movies.id))
+    .where(isNull(showtimeWaitlist.notifiedAt));
+
+  const results: (typeof rows)[number][] = [];
+  for (const row of rows) {
+    const bookedCount = await db
+      .select({ seatId: bookingSeats.seatId })
+      .from(bookingSeats)
+      .where(eq(bookingSeats.showtimeId, row.showtimeId));
+    if (bookedCount.length < TOTAL_SEATS) {
+      results.push(row);
+    }
+  }
+
+  const withEmails = await Promise.all(
+    results.map(async (row) => ({ ...row, email: await getUserEmail(row.userId) })),
+  );
+  return withEmails.filter((r): r is typeof r & { email: string } => Boolean(r.email));
+}
+
+export async function markWaitlistNotified(showtimeId: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .update(showtimeWaitlist)
+    .set({ notifiedAt: new Date() })
+    .where(
+      and(eq(showtimeWaitlist.showtimeId, showtimeId), eq(showtimeWaitlist.userId, userId)),
+    );
+}
+
+// --- Coming Soon notify-me ---------------------------------------------------
+export async function joinMovieNotify(movieId: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db.insert(movieNotify).values({ movieId, userId }).onConflictDoNothing();
+}
+
+export async function isOnMovieNotify(movieId: string, userId: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ userId: movieNotify.userId })
+    .from(movieNotify)
+    .where(and(eq(movieNotify.movieId, movieId), eq(movieNotify.userId, userId)));
+  return Boolean(row);
 }

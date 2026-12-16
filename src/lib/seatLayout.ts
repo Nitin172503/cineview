@@ -29,6 +29,11 @@ export const TOTAL_SEATS = ROW_SEAT_COUNTS.reduce((sum, n) => sum + n, 0);
 // not data that lives in the database. Which seats are taken for a given
 // showtime comes from the real booking_seats table -- see
 // applyBookedSeats below.
+// The widened, armrest-clear end seat on each tier's front row -- the row
+// nearest its own aisle doors, so a wheelchair user never has to cross a
+// full row of seated patrons to reach one.
+const ACCESSIBLE_ROW_LETTERS = new Set(["A", "E", "I"]);
+
 export function generateSeatMap(): Seat[] {
   const seats: Seat[] = [];
 
@@ -43,6 +48,8 @@ export function generateSeatMap(): Seat[] {
         colOffsetFromCenter: col - center,
         classId: row.classId,
         status: "available",
+        accessible:
+          ACCESSIBLE_ROW_LETTERS.has(row.letter) && (col === 1 || col === row.count),
       });
     }
   });

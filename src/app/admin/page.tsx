@@ -1,5 +1,6 @@
 import { getAdminStats } from "@/db/queries";
 import RevenueBarChart from "@/components/admin/RevenueBarChart";
+import RevenueTrendChart from "@/components/admin/RevenueTrendChart";
 import OccupancyMeterList from "@/components/admin/OccupancyMeterList";
 
 export const instant = false;
@@ -12,11 +13,53 @@ export default async function AdminDashboardPage() {
 
   return (
     <div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
         <StatCard label="Total bookings" value={stats.totalBookings.toString()} />
         <StatCard label="Total revenue" value={`$${stats.totalRevenue}`} />
         <StatCard label="Seats sold" value={stats.totalSeatsSold.toString()} />
+        <StatCard label="Overall occupancy" value={`${stats.overallOccupancyPct}%`} />
       </div>
+
+      {stats.revenueByDay.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Revenue trend
+          </h2>
+          <RevenueTrendChart data={stats.revenueByDay} />
+        </section>
+      )}
+
+      {stats.topRated.length > 0 && (
+        <section className="mt-10">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Top rated movies
+          </h2>
+          <div className="overflow-hidden rounded-xl border border-black/10 dark:border-white/10">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-zinc-100 text-xs uppercase tracking-wider text-zinc-500 dark:bg-neutral-900">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Movie</th>
+                  <th className="px-4 py-2.5 font-medium">Avg rating</th>
+                  <th className="px-4 py-2.5 font-medium">Reviews</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5 dark:divide-white/5">
+                {stats.topRated.map((m) => (
+                  <tr key={m.id}>
+                    <td className="px-4 py-2.5 text-zinc-800 dark:text-zinc-200">{m.title}</td>
+                    <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">
+                      ★ {m.avgRating.toFixed(1)}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-500 dark:text-zinc-400">
+                      {m.reviewCount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       <section className="mt-10">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">

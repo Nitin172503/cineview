@@ -28,6 +28,7 @@ async function main() {
         gradient: movie.gradient,
         accent: movie.accent,
         posterUrl: movie.posterUrl,
+        trailerKey: movie.trailerKey,
       })
       .onConflictDoUpdate({
         target: movies.id,
@@ -40,6 +41,7 @@ async function main() {
           gradient: movie.gradient,
           accent: movie.accent,
           posterUrl: movie.posterUrl,
+          trailerKey: movie.trailerKey,
         },
       });
 

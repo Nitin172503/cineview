@@ -2,6 +2,7 @@ import {
   pgTable,
   text,
   integer,
+  boolean,
   timestamp,
   primaryKey,
 } from "drizzle-orm/pg-core";
@@ -16,6 +17,7 @@ export const movies = pgTable("movies", {
   gradient: text("gradient").notNull(),
   accent: text("accent").notNull(),
   posterUrl: text("poster_url"),
+  trailerKey: text("trailer_key"),
 });
 
 export const theaters = pgTable("theaters", {
@@ -56,6 +58,13 @@ export const bookings = pgTable("bookings", {
   // Set once a pre-showtime reminder email has gone out, so the reminders
   // job never sends the same booking a second one.
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
+  // Promo code / loyalty redemption applied at checkout, if any -- kept as a
+  // snapshot (like bookingSeats.price) alongside what they actually earn
+  // back on this purchase.
+  promoCode: text("promo_code"),
+  discount: integer("discount").notNull().default(0),
+  pointsRedeemed: integer("points_redeemed").notNull().default(0),
+  pointsEarned: integer("points_earned").notNull().default(0),
 });
 
 // One row per concession item added to a booking. Price is a snapshot (like
@@ -129,4 +138,47 @@ export const reviews = pgTable(
       .defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.movieId] })],
+);
+
+// One row of points per user. 1 point earned per dollar spent; 100 points
+// redeem for $1 at checkout -- see loyalty queries for the exchange rate.
+export const loyaltyAccounts = pgTable("loyalty_accounts", {
+  userId: text("user_id").primaryKey(),
+  points: integer("points").notNull().default(0),
+});
+
+export const promoCodes = pgTable("promo_codes", {
+  code: text("code").primaryKey(),
+  type: text("type").notNull(), // "percent" | "flat"
+  value: integer("value").notNull(),
+  active: boolean("active").notNull().default(true),
+  maxUses: integer("max_uses"),
+  usesCount: integer("uses_count").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+});
+
+// "Notify me" signups for a sold-out showtime. notifiedAt is set once the
+// waitlist cron has emailed that a seat opened up, so it's never sent twice.
+export const showtimeWaitlist = pgTable(
+  "showtime_waitlist",
+  {
+    showtimeId: text("showtime_id")
+      .notNull()
+      .references(() => showtimes.id, { onDelete: "cascade" }),
+    userId: text("user_id").notNull(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.showtimeId, table.userId] })],
+);
+
+// "Notify me" signups on a Coming Soon movie -- no FK to movies, since these
+// ids come from the static upcoming-movies catalog, not the movies table.
+export const movieNotify = pgTable(
+  "movie_notify",
+  {
+    movieId: text("movie_id").notNull(),
+    userId: text("user_id").notNull(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.movieId, table.userId] })],
 );

@@ -33,6 +33,14 @@ interface TmdbListResult {
   id: number;
   title: string;
   poster_path: string | null;
+  release_date?: string;
+}
+
+interface TmdbVideo {
+  key: string;
+  site: string;
+  type: string;
+  official: boolean;
 }
 
 interface TmdbDetail {
@@ -42,6 +50,14 @@ interface TmdbDetail {
   release_dates: {
     results: { iso_3166_1: string; release_dates: { certification: string }[] }[];
   };
+  videos: { results: TmdbVideo[] };
+}
+
+function pickTrailerKey(videos: TmdbVideo[]): string | undefined {
+  const youtube = videos.filter((v) => v.site === "YouTube");
+  const byPreference = (type: string) =>
+    youtube.find((v) => v.type === type && v.official) ?? youtube.find((v) => v.type === type);
+  return (byPreference("Trailer") ?? byPreference("Teaser"))?.key;
 }
 
 function slugify(title: string): string {
@@ -95,7 +111,7 @@ async function main() {
   const movies = await Promise.all(
     candidates.map(async (m, i) => {
       const detail = await tmdb<TmdbDetail>(
-        `/movie/${m.id}?append_to_response=release_dates&language=en-US`,
+        `/movie/${m.id}?append_to_response=release_dates,videos&language=en-US`,
       );
       const style = STYLES[i % STYLES.length];
       const formats = FORMAT_PATTERNS[i % FORMAT_PATTERNS.length];
@@ -109,7 +125,37 @@ async function main() {
         gradient: style.gradient,
         accent: style.accent,
         posterUrl: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
+        trailerKey: pickTrailerKey(detail.videos.results),
         formats,
+      };
+    }),
+  );
+
+  const upcomingList = await tmdb<{ results: TmdbListResult[] }>(
+    "/movie/upcoming?region=US&language=en-US&page=1",
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const upcomingCandidates = upcomingList.results
+    .filter((m) => m.poster_path && (!m.release_date || m.release_date > today))
+    .slice(0, 4);
+  const upcoming = await Promise.all(
+    upcomingCandidates.map(async (m, i) => {
+      const detail = await tmdb<TmdbDetail & { release_date: string }>(
+        `/movie/${m.id}?append_to_response=videos&language=en-US`,
+      );
+      const style = STYLES[(i + 2) % STYLES.length];
+      return {
+        id: slugify(m.title),
+        title: m.title,
+        genre: detail.genres.slice(0, 2).map((g) => g.name),
+        rating: "NR",
+        duration: formatDuration(detail.runtime),
+        synopsis: detail.overview || "No synopsis available.",
+        gradient: style.gradient,
+        accent: style.accent,
+        posterUrl: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
+        trailerKey: pickTrailerKey(detail.videos.results),
+        releaseDate: detail.release_date,
       };
     }),
   );
@@ -163,6 +209,7 @@ ${movies
     gradient: ${JSON.stringify(m.gradient)},
     accent: ${JSON.stringify(m.accent)},
     posterUrl: ${JSON.stringify(m.posterUrl)},
+    trailerKey: ${JSON.stringify(m.trailerKey ?? null)},
     showtimes: showtimesFor(${JSON.stringify(m.id)}, ${JSON.stringify(m.formats)}),
   },`,
   )
@@ -181,6 +228,37 @@ export function getShowtime(movie: Movie, showtimeId: string) {
   writeFileSync(resolve(__dirname, "../src/lib/movies.ts"), fileContent);
   console.log(`Wrote ${movies.length} movies to src/lib/movies.ts:`);
   for (const m of movies) console.log(`  - ${m.title}`);
+
+  const upcomingFileContent = `import { Movie } from "./types";
+
+// Generated from TMDB's "upcoming" list by scripts/fetch-tmdb-movies.ts.
+// These have no showtimes yet -- they're for the Coming Soon section, where
+// visitors can sign up to be emailed once tickets go on sale.
+export const UPCOMING_MOVIES: Movie[] = [
+${upcoming
+  .map(
+    (m) => `  {
+    id: ${JSON.stringify(m.id)},
+    title: ${JSON.stringify(m.title)},
+    genre: ${JSON.stringify(m.genre)},
+    rating: ${JSON.stringify(m.rating)},
+    duration: ${JSON.stringify(m.duration)},
+    synopsis: ${JSON.stringify(m.synopsis)},
+    gradient: ${JSON.stringify(m.gradient)},
+    accent: ${JSON.stringify(m.accent)},
+    posterUrl: ${JSON.stringify(m.posterUrl)},
+    trailerKey: ${JSON.stringify(m.trailerKey ?? null)},
+    releaseDate: ${JSON.stringify(m.releaseDate)},
+    showtimes: [],
+  },`,
+  )
+  .join("\n")}
+];
+`;
+
+  writeFileSync(resolve(__dirname, "../src/lib/upcomingMovies.ts"), upcomingFileContent);
+  console.log(`Wrote ${upcoming.length} movies to src/lib/upcomingMovies.ts:`);
+  for (const m of upcoming) console.log(`  - ${m.title} (${m.releaseDate})`);
 }
 
 main().catch((err) => {

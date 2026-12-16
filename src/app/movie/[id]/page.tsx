@@ -40,6 +40,20 @@ export default async function MoviePage({
           </p>
           <p className="mt-4 max-w-2xl text-zinc-600 dark:text-zinc-300">{movie.synopsis}</p>
 
+          {movie.trailerKey && (
+            <div className="mt-6 max-w-2xl overflow-hidden rounded-xl ring-1 ring-black/10 dark:ring-white/10">
+              <div className="aspect-video">
+                <iframe
+                  src={`https://www.youtube.com/embed/${movie.trailerKey}`}
+                  title={`${movie.title} trailer`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full"
+                />
+              </div>
+            </div>
+          )}
+
           <ShowtimePicker movie={movie} />
 
           <MovieReviewsSection movieId={movie.id} />

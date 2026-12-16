@@ -45,6 +45,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-indigo-700 via-blue-800 to-slate-900",
     accent: "text-sky-300 border-sky-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/bjiS5ipwxb9JFy3XRRN4OAilSeX.jpg",
+    trailerKey: "8TZMtslA3UY",
     showtimes: showtimesFor("spider-man-brand-new-day", ["IMAX","3D","2D","IMAX"]),
   },
   {
@@ -57,6 +58,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-rose-800 via-red-900 to-neutral-950",
     accent: "text-rose-300 border-rose-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/5ffVOGY3x3Sn3jovzvycJeizpks.jpg",
+    trailerKey: "lYXtL5TreOE",
     showtimes: showtimesFor("the-hunger-games-sunrise-on-the-reaping", ["2D","2D","3D","2D"]),
   },
   {
@@ -69,6 +71,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-fuchsia-700 via-purple-800 to-slate-900",
     accent: "text-fuchsia-300 border-fuchsia-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/kfc4w3OX8QsFm8f9MPUdmGheNl3.jpg",
+    trailerKey: "1Zydh3CSMYA",
     showtimes: showtimesFor("scene", ["IMAX","IMAX","3D","2D"]),
   },
   {
@@ -81,6 +84,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-amber-600 via-orange-700 to-stone-900",
     accent: "text-amber-300 border-amber-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/ifYDZkr2qkHFz87TNVvlxajOxl5.jpg",
+    trailerKey: "ORxw68y3lyw",
     showtimes: showtimesFor("how-to-rob-a-bank", ["2D","3D","2D","3D"]),
   },
   {
@@ -93,6 +97,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-emerald-700 via-teal-800 to-slate-900",
     accent: "text-emerald-300 border-emerald-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+    trailerKey: "Way9Dexny3w",
     showtimes: showtimesFor("dune-part-two", ["IMAX","3D","2D","IMAX"]),
   },
   {
@@ -105,6 +110,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-cyan-700 via-sky-800 to-slate-900",
     accent: "text-cyan-300 border-cyan-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/i6UlG5u8BTsbsSnjFvcoqy68gDH.jpg",
+    trailerKey: "2ZW9QDB_PHA",
     showtimes: showtimesFor("the-gallerist", ["2D","2D","3D","2D"]),
   },
   {
@@ -129,6 +135,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-rose-800 via-red-900 to-neutral-950",
     accent: "text-rose-300 border-rose-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/v1tRXZ4JtD2Iv6fjkPvT4GiwslV.jpg",
+    trailerKey: "n9xhJrPXop4",
     showtimes: showtimesFor("dune", ["2D","3D","2D","3D"]),
   },
   {
@@ -141,6 +148,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-fuchsia-700 via-purple-800 to-slate-900",
     accent: "text-fuchsia-300 border-fuchsia-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/8Y4oJ5iUs3hgPcDB3SIEmsNYjZk.jpg",
+    trailerKey: "l0pTZqZWs-c",
     showtimes: showtimesFor("ghost-soldier", ["IMAX","3D","2D","IMAX"]),
   },
   {
@@ -153,6 +161,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-amber-600 via-orange-700 to-stone-900",
     accent: "text-amber-300 border-amber-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/yykeYKbDBM9eUMJUucaaDo2mi1p.jpg",
+    trailerKey: "KXO21xZdUaM",
     showtimes: showtimesFor("hexed", ["2D","2D","3D","2D"]),
   },
   {
@@ -165,6 +174,7 @@ export const MOVIES: Movie[] = [
     gradient: "from-emerald-700 via-teal-800 to-slate-900",
     accent: "text-emerald-300 border-emerald-400/40",
     posterUrl: "https://image.tmdb.org/t/p/w500/jtfCcWZ3ZyKdgi0u7JVOxEOSSJP.jpg",
+    trailerKey: "tNV4i3BqUGY",
     showtimes: showtimesFor("steps", ["IMAX","IMAX","3D","2D"]),
   },
   {

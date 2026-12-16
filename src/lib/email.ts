@@ -94,6 +94,34 @@ export async function sendShowtimeReminderEmail(params: {
   }
 }
 
+export async function sendWaitlistAvailableEmail(params: {
+  to: string;
+  movieTitle: string;
+  date: string;
+  time: string;
+  showtimeId: string;
+}) {
+  if (!process.env.RESEND_API_KEY) return;
+
+  try {
+    await getResend().emails.send({
+      from: "CineView <onboarding@resend.dev>",
+      to: params.to,
+      subject: `A seat opened up: ${params.movieTitle}`,
+      html: `
+        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
+          <h1 style="font-size: 20px; margin-bottom: 4px;">Good news!</h1>
+          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
+          <p style="color: #666; margin: 0 0 16px;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
+          <p style="color: #666; font-size: 14px;">A seat just opened up for the showtime you were waiting on. Seats go fast, so grab it before it's gone again.</p>
+        </div>
+      `,
+    });
+  } catch (err) {
+    console.error("Failed to send waitlist availability email", err);
+  }
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, "&amp;")

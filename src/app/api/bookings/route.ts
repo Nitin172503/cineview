@@ -6,6 +6,11 @@ import {
   createBooking,
   listBookingsForUser,
   SeatUnavailableError,
+  validatePromoCode,
+  InvalidPromoCodeError,
+  getLoyaltyPoints,
+  POINTS_PER_DOLLAR,
+  POINTS_PER_DOLLAR_REDEEMED,
 } from "@/db/queries";
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
@@ -53,6 +58,8 @@ export async function POST(request: NextRequest) {
   const seatIds: unknown = body?.seatIds;
   const customerName: unknown = body?.customerName;
   const rawConcessions: unknown = body?.concessions;
+  const promoCode: unknown = body?.promoCode;
+  const pointsToRedeem = Number.isInteger(body?.pointsToRedeem) ? body.pointsToRedeem : 0;
 
   if (
     typeof showtimeId !== "string" ||
@@ -126,16 +133,55 @@ export async function POST(request: NextRequest) {
   const subtotal = validSeats.reduce((sum, s) => sum + s.price, 0);
   const fees = seatIds.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = validConcessions.reduce((sum, c) => sum + c.price * c.quantity, 0);
+  const preDiscountTotal = subtotal + fees + concessionsTotal;
+
+  // Promo code and points discount are both re-validated and recomputed
+  // server-side -- the client's numbers are only ever a preview.
+  let promoDiscount = 0;
+  let appliedPromoCode: string | undefined;
+  if (typeof promoCode === "string" && promoCode.trim()) {
+    try {
+      const promo = await validatePromoCode(promoCode);
+      promoDiscount =
+        promo.type === "percent"
+          ? Math.round((preDiscountTotal * promo.value) / 100)
+          : Math.min(promo.value, preDiscountTotal);
+      appliedPromoCode = promo.code;
+    } catch (err) {
+      if (err instanceof InvalidPromoCodeError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
+    }
+  }
+
+  let pointsRedeemed = 0;
+  let pointsDiscount = 0;
+  if (pointsToRedeem > 0) {
+    const balance = await getLoyaltyPoints(session.user.id);
+    pointsRedeemed = Math.min(pointsToRedeem, balance);
+    const remainingAfterPromo = Math.max(preDiscountTotal - promoDiscount, 0);
+    const maxRedeemableForTotal = remainingAfterPromo * POINTS_PER_DOLLAR_REDEEMED;
+    pointsRedeemed = Math.min(pointsRedeemed, maxRedeemableForTotal);
+    pointsDiscount = Math.floor(pointsRedeemed / POINTS_PER_DOLLAR_REDEEMED);
+  }
+
+  const totalPrice = Math.max(preDiscountTotal - promoDiscount - pointsDiscount, 0);
+  const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR);
 
   try {
-    const { bookingId, totalPrice } = await createBooking({
+    const { bookingId } = await createBooking({
       userId: session.user.id,
       movieId: movie.id,
       showtimeId,
       customerName: name,
-      totalPrice: subtotal + fees + concessionsTotal,
+      totalPrice,
       seats: validSeats,
       concessions: validConcessions,
+      promoCode: appliedPromoCode,
+      discount: promoDiscount + pointsDiscount,
+      pointsRedeemed,
+      pointsEarned,
     });
 
     if (session.user.email) {

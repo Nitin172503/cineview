@@ -80,6 +80,7 @@ function ConfirmationContent() {
         colOffsetFromCenter: 0,
         classId: seats[0].seatClass as SeatClassId,
         status: "booked" as const,
+        accessible: false,
       }
     : null;
 
