@@ -65,6 +65,12 @@ export const bookings = pgTable("bookings", {
   discount: integer("discount").notNull().default(0),
   pointsRedeemed: integer("points_redeemed").notNull().default(0),
   pointsEarned: integer("points_earned").notNull().default(0),
+  // Set when this booking was purchased as a gift -- the recipient views it
+  // at /gift/[bookingId] (the booking id itself is the bearer secret, same
+  // trust model as an e-ticket) without needing to sign in or be its owner.
+  giftRecipientEmail: text("gift_recipient_email"),
+  giftRecipientName: text("gift_recipient_name"),
+  giftMessage: text("gift_message"),
 });
 
 // One row per concession item added to a booking. Price is a snapshot (like
@@ -181,4 +187,19 @@ export const movieNotify = pgTable(
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
   },
   (table) => [primaryKey({ columns: [table.movieId, table.userId] })],
+);
+
+// A user's watchlist. No FK to movies -- a favorited title that later leaves
+// the catalog should just quietly drop out of "My List" (filtered at read
+// time), not break this table.
+export const favorites = pgTable(
+  "favorites",
+  {
+    userId: text("user_id").notNull(),
+    movieId: text("movie_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.movieId] })],
 );

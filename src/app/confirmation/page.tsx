@@ -14,6 +14,7 @@ interface BookingResponse {
     customerName: string;
     totalPrice: number;
     createdAt: string;
+    giftRecipientName?: string | null;
   };
   seats: { seatId: string; seatClass: string; price: number }[];
   concessions: { itemId: string; name: string; quantity: number; price: number }[];
@@ -92,7 +93,9 @@ function ConfirmationContent() {
         </span>
         <h1 className="mt-3 text-2xl font-bold text-zinc-900 dark:text-zinc-100">Booking confirmed</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Thanks, {booking.customerName}. Your ticket is ready.
+          {booking.giftRecipientName
+            ? `🎁 Sent to ${booking.giftRecipientName} — they'll get an email with their tickets.`
+            : `Thanks, ${booking.customerName}. Your ticket is ready.`}
         </p>
       </div>
 

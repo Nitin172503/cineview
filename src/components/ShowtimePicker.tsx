@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Movie } from "@/lib/types";
+import { TOTAL_SEATS } from "@/lib/seatLayout";
 
 const FORMAT_BADGE: Record<string, string> = {
   "2D": "bg-zinc-800 text-zinc-300",
@@ -10,7 +11,19 @@ const FORMAT_BADGE: Record<string, string> = {
   IMAX: "bg-amber-900/50 text-amber-300",
 };
 
-export default function ShowtimePicker({ movie }: { movie: Movie }) {
+// A showtime at or above this fraction booked shows an "Almost sold out"
+// nudge instead of just its plain time.
+const ALMOST_SOLD_OUT_THRESHOLD = 0.85;
+
+export default function ShowtimePicker({
+  movie,
+  availability = {},
+  initialTheaterId,
+}: {
+  movie: Movie;
+  availability?: Record<string, number>;
+  initialTheaterId?: string;
+}) {
   const theaters = useMemo(() => {
     const map = new Map<string, { id: string; name: string; city: string }>();
     for (const s of movie.showtimes) {
@@ -18,7 +31,11 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
     }
     return Array.from(map.values());
   }, [movie.showtimes]);
-  const [selectedTheater, setSelectedTheater] = useState<string | "all">("all");
+  const [selectedTheater, setSelectedTheater] = useState<string | "all">(
+    initialTheaterId && theaters.some((t) => t.id === initialTheaterId)
+      ? initialTheaterId
+      : "all",
+  );
 
   const theaterFiltered = movie.showtimes.filter(
     (s) => selectedTheater === "all" || s.theaterId === selectedTheater,
@@ -87,26 +104,35 @@ export default function ShowtimePicker({ movie }: { movie: Movie }) {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3">
-        {showtimesForDate.map((st) => (
-          <Link
-            key={st.id}
-            href={`/movie/${movie.id}/seats?showtime=${st.id}`}
-            className="group flex min-w-[96px] flex-col items-center gap-1 rounded-lg border border-black/10 bg-zinc-100 px-4 py-3 transition-colors hover:border-rose-400/60 hover:bg-zinc-200 dark:border-white/10 dark:bg-neutral-900 dark:hover:bg-neutral-800"
-          >
-            <span className="text-sm font-semibold text-zinc-900 group-hover:text-rose-500 dark:text-zinc-100 dark:group-hover:text-white">
-              {st.time}
-            </span>
-            <span
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${FORMAT_BADGE[st.format]}`}
+        {showtimesForDate.map((st) => {
+          const booked = availability[st.id] ?? 0;
+          const almostSoldOut = booked / TOTAL_SEATS >= ALMOST_SOLD_OUT_THRESHOLD;
+          return (
+            <Link
+              key={st.id}
+              href={`/movie/${movie.id}/seats?showtime=${st.id}`}
+              className="group relative flex min-w-[96px] flex-col items-center gap-1 rounded-lg border border-black/10 bg-zinc-100 px-4 py-3 transition-colors hover:border-rose-400/60 hover:bg-zinc-200 dark:border-white/10 dark:bg-neutral-900 dark:hover:bg-neutral-800"
             >
-              {st.format}
-            </span>
-            <span className="text-[11px] text-zinc-500">{st.hall}</span>
-            {selectedTheater === "all" && st.theater && (
-              <span className="text-[10px] text-zinc-400 dark:text-zinc-600">{st.theater.name}</span>
-            )}
-          </Link>
-        ))}
+              {almostSoldOut && (
+                <span className="absolute -top-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-orange-500 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                  Almost sold out
+                </span>
+              )}
+              <span className="text-sm font-semibold text-zinc-900 group-hover:text-rose-500 dark:text-zinc-100 dark:group-hover:text-white">
+                {st.time}
+              </span>
+              <span
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${FORMAT_BADGE[st.format]}`}
+              >
+                {st.format}
+              </span>
+              <span className="text-[11px] text-zinc-500">{st.hall}</span>
+              {selectedTheater === "all" && st.theater && (
+                <span className="text-[10px] text-zinc-400 dark:text-zinc-600">{st.theater.name}</span>
+              )}
+            </Link>
+          );
+        })}
       </div>
     </div>
   );

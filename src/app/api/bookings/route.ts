@@ -15,7 +15,7 @@ import {
 import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { sendBookingConfirmationEmail, sendGiftTicketEmail } from "@/lib/email";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
@@ -60,6 +60,13 @@ export async function POST(request: NextRequest) {
   const rawConcessions: unknown = body?.concessions;
   const promoCode: unknown = body?.promoCode;
   const pointsToRedeem = Number.isInteger(body?.pointsToRedeem) ? body.pointsToRedeem : 0;
+  const giftRecipientEmail: unknown = body?.giftRecipientEmail;
+  const giftRecipientName: unknown = body?.giftRecipientName;
+  const giftMessage: unknown = body?.giftMessage;
+  const isGift = typeof giftRecipientEmail === "string" && giftRecipientEmail.trim().length > 0;
+  if (isGift && typeof giftRecipientName !== "string") {
+    return NextResponse.json({ error: "Recipient name is required for a gift" }, { status: 400 });
+  }
 
   if (
     typeof showtimeId !== "string" ||
@@ -182,9 +189,23 @@ export async function POST(request: NextRequest) {
       discount: promoDiscount + pointsDiscount,
       pointsRedeemed,
       pointsEarned,
+      giftRecipientEmail: isGift ? giftRecipientEmail.trim() : undefined,
+      giftRecipientName: isGift ? (giftRecipientName as string).trim() : undefined,
+      giftMessage: isGift && typeof giftMessage === "string" ? giftMessage.trim() : undefined,
     });
 
-    if (session.user.email) {
+    if (isGift) {
+      void sendGiftTicketEmail({
+        to: giftRecipientEmail.trim(),
+        recipientName: (giftRecipientName as string).trim(),
+        senderName: name,
+        message: typeof giftMessage === "string" ? giftMessage.trim() : undefined,
+        movieTitle: movie.title,
+        date: showtimeRow.date,
+        time: showtimeRow.time,
+        bookingId,
+      });
+    } else if (session.user.email) {
       void sendBookingConfirmationEmail({
         to: session.user.email,
         bookingId,
@@ -203,7 +224,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ bookingId, totalPrice });
+    return NextResponse.json({ bookingId, totalPrice, isGift });
   } catch (err) {
     if (err instanceof SeatUnavailableError) {
       return NextResponse.json(

@@ -48,6 +48,13 @@ export default function MobileNavMenu() {
               My Bookings
             </Link>
             <Link
+              href="/watchlist"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-zinc-600 hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
+            >
+              My List
+            </Link>
+            <Link
               href="/offers"
               onClick={() => setOpen(false)}
               className="block px-4 py-2 text-zinc-600 hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"

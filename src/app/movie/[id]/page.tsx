@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
-import { getMovieById } from "@/db/queries";
+import { getMovieById, isFavorited, getAvailabilityByShowtime } from "@/db/queries";
+import { auth } from "@/lib/auth/server";
 import MoviePoster from "@/components/MoviePoster";
 import ShowtimePicker from "@/components/ShowtimePicker";
 import MovieReviewsSection from "@/components/MovieReviewsSection";
+import FavoriteToggle from "@/components/FavoriteToggle";
 
 // The whole page depends on the route's `id` param, so there's no static
 // shell worth prerendering ahead of it.
@@ -10,12 +12,21 @@ export const instant = false;
 
 export default async function MoviePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ theater?: string }>;
 }) {
   const { id } = await params;
+  const { theater } = await searchParams;
   const movie = await getMovieById(id);
   if (!movie) notFound();
+
+  const { data: session } = await auth.getSession();
+  const [favorited, availability] = await Promise.all([
+    session?.user ? isFavorited(session.user.id, movie.id) : Promise.resolve(false),
+    getAvailabilityByShowtime(movie.id),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -23,9 +34,12 @@ export default async function MoviePage({
         <MoviePoster movie={movie} className="ring-1 ring-black/10 dark:ring-white/10" />
 
         <div>
-          <p className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${movie.accent}`}>
-            {movie.genre.join(" · ")}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${movie.accent}`}>
+              {movie.genre.join(" · ")}
+            </p>
+            <FavoriteToggle movieId={movie.id} initialFavorited={favorited} />
+          </div>
           <h1 className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">{movie.title}</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
             <span>
@@ -54,7 +68,11 @@ export default async function MoviePage({
             </div>
           )}
 
-          <ShowtimePicker movie={movie} />
+          <ShowtimePicker
+            movie={movie}
+            availability={Object.fromEntries(availability)}
+            initialTheaterId={theater}
+          />
 
           <MovieReviewsSection movieId={movie.id} />
         </div>

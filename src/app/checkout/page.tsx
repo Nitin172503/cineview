@@ -34,6 +34,10 @@ export default function CheckoutPage() {
   const [checkingPromo, setCheckingPromo] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [redeemPoints, setRedeemPoints] = useState(false);
+  const [isGift, setIsGift] = useState(false);
+  const [giftRecipientName, setGiftRecipientName] = useState("");
+  const [giftRecipientEmail, setGiftRecipientEmail] = useState("");
+  const [giftMessage, setGiftMessage] = useState("");
 
   useEffect(() => {
     if (!session?.user) return;
@@ -164,6 +168,10 @@ export default function CheckoutPage() {
   const { movie, showtime } = data;
 
   async function handlePay() {
+    if (isGift && (!giftRecipientName.trim() || !giftRecipientEmail.trim())) {
+      setError("Enter the recipient's name and email to send a gift");
+      return;
+    }
     setPaying(true);
     setError(null);
     try {
@@ -180,6 +188,9 @@ export default function CheckoutPage() {
           })),
           promoCode: promo?.code,
           pointsToRedeem,
+          giftRecipientName: isGift ? giftRecipientName : undefined,
+          giftRecipientEmail: isGift ? giftRecipientEmail : undefined,
+          giftMessage: isGift ? giftMessage : undefined,
         }),
       });
       const body = await res.json();
@@ -342,7 +353,52 @@ export default function CheckoutPage() {
                 className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
               />
             </label>
-            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-600">
+
+            <label className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-700 dark:text-zinc-300">
+              <span>🎁 Send this as a gift</span>
+              <input
+                type="checkbox"
+                checked={isGift}
+                onChange={(e) => setIsGift(e.target.checked)}
+                className="h-4 w-4"
+              />
+            </label>
+
+            {isGift && (
+              <div className="mt-3 space-y-3 border-t border-black/10 pt-3 dark:border-white/10">
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Recipient&apos;s name
+                  <input
+                    value={giftRecipientName}
+                    onChange={(e) => setGiftRecipientName(e.target.value)}
+                    placeholder="Sam Rivera"
+                    className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Recipient&apos;s email
+                  <input
+                    type="email"
+                    value={giftRecipientEmail}
+                    onChange={(e) => setGiftRecipientEmail(e.target.value)}
+                    placeholder="sam@example.com"
+                    className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Message (optional)
+                  <textarea
+                    value={giftMessage}
+                    onChange={(e) => setGiftMessage(e.target.value)}
+                    rows={2}
+                    placeholder="Enjoy the movie! 🍿"
+                    className="mt-1 w-full resize-none rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+              </div>
+            )}
+
+            <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-600">
               Payments aren&apos;t wired up yet — confirming creates a real
               booking in the database without charging a card.
             </p>
@@ -380,7 +436,11 @@ export default function CheckoutPage() {
               disabled={paying}
               className="mt-4 w-full rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-wait disabled:bg-rose-700"
             >
-              {paying ? "Processing…" : `Confirm booking · $${grandTotal}`}
+              {paying
+                ? "Processing…"
+                : isGift
+                  ? `Send gift · $${grandTotal}`
+                  : `Confirm booking · $${grandTotal}`}
             </button>
           </div>
         </div>

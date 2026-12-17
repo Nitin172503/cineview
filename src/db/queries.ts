@@ -1,4 +1,5 @@
 import { eq, and, gt, gte, lte, isNull, inArray, ne, sql } from "drizzle-orm";
+import { connection } from "next/server";
 import { getDb } from "./index";
 import {
   movies,
@@ -13,6 +14,7 @@ import {
   promoCodes,
   showtimeWaitlist,
   movieNotify,
+  favorites,
 } from "./schema";
 import type { Movie, Showtime, Theater } from "@/lib/types";
 import { TOTAL_SEATS } from "@/lib/seatLayout";
@@ -140,6 +142,9 @@ export interface CreateBookingInput {
   discount?: number;
   pointsRedeemed?: number;
   pointsEarned?: number;
+  giftRecipientEmail?: string;
+  giftRecipientName?: string;
+  giftMessage?: string;
 }
 
 export class SeatUnavailableError extends Error {
@@ -177,6 +182,9 @@ export async function createBooking(input: CreateBookingInput) {
       discount: input.discount ?? 0,
       pointsRedeemed,
       pointsEarned,
+      giftRecipientEmail: input.giftRecipientEmail,
+      giftRecipientName: input.giftRecipientName,
+      giftMessage: input.giftMessage,
     }),
     db.insert(bookingSeats).values(
       input.seats.map((s) => ({
@@ -922,4 +930,95 @@ export async function isOnMovieNotify(movieId: string, userId: string): Promise<
     .from(movieNotify)
     .where(and(eq(movieNotify.movieId, movieId), eq(movieNotify.userId, userId)));
   return Boolean(row);
+}
+
+// --- Watchlist / favorites ---------------------------------------------------
+export async function toggleFavorite(
+  userId: string,
+  movieId: string,
+): Promise<{ favorited: boolean }> {
+  const db = getDb();
+  const [existing] = await db
+    .select({ userId: favorites.userId })
+    .from(favorites)
+    .where(and(eq(favorites.userId, userId), eq(favorites.movieId, movieId)));
+  if (existing) {
+    await db
+      .delete(favorites)
+      .where(and(eq(favorites.userId, userId), eq(favorites.movieId, movieId)));
+    return { favorited: false };
+  }
+  await db.insert(favorites).values({ userId, movieId });
+  return { favorited: true };
+}
+
+export async function isFavorited(userId: string, movieId: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ userId: favorites.userId })
+    .from(favorites)
+    .where(and(eq(favorites.userId, userId), eq(favorites.movieId, movieId)));
+  return Boolean(row);
+}
+
+export async function listFavoriteMovieIds(userId: string): Promise<string[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ movieId: favorites.movieId })
+    .from(favorites)
+    .where(eq(favorites.userId, userId));
+  return rows.map((r) => r.movieId);
+}
+
+export async function listFavoriteMovies(userId: string): Promise<Movie[]> {
+  const movieIds = await listFavoriteMovieIds(userId);
+  const movies = await Promise.all(movieIds.map((id) => getMovieById(id)));
+  return movies.filter((m): m is Movie => Boolean(m));
+}
+
+// --- Social proof: today's booking counts + per-showtime availability ------
+export async function getTodayBookingCounts(): Promise<Map<string, number>> {
+  // Reading the current time must be explicitly marked dynamic under
+  // cacheComponents, or Next.js can't tell it apart from a cacheable value.
+  await connection();
+  const db = getDb();
+  // eslint-disable-next-line react-hooks/purity -- intentionally dynamic, see above
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const rows = await db
+    .select({ movieId: bookings.movieId, count: sql<string>`count(*)` })
+    .from(bookings)
+    .where(gte(bookings.createdAt, startOfDay))
+    .groupBy(bookings.movieId);
+  return new Map(rows.map((r) => [r.movieId, Number(r.count)]));
+}
+
+export async function getAvailabilityByShowtime(
+  movieId: string,
+): Promise<Map<string, number>> {
+  const db = getDb();
+  const rows = await db
+    .select({ showtimeId: showtimes.id, seatId: bookingSeats.seatId })
+    .from(showtimes)
+    .leftJoin(bookingSeats, eq(bookingSeats.showtimeId, showtimes.id))
+    .where(eq(showtimes.movieId, movieId));
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.seatId) continue;
+    counts.set(row.showtimeId, (counts.get(row.showtimeId) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// --- Gift tickets ------------------------------------------------------------
+// Public "ticket view" for a gifted booking -- the booking id is the bearer
+// secret (same trust model as an e-ticket), so this never checks session
+// ownership, only that the booking was actually purchased as a gift.
+export async function getGiftBookingView(bookingId: string) {
+  const result = await getBookingById(bookingId);
+  if (!result || !result.booking.giftRecipientEmail) return undefined;
+
+  const movie = await getMovieById(result.booking.movieId);
+  const showtime = movie?.showtimes.find((s) => s.id === result.booking.showtimeId);
+  return { booking: result.booking, seats: result.seats, movie, showtime };
 }

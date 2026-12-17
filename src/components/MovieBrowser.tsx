@@ -1,13 +1,44 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import MoviePoster from "@/components/MoviePoster";
+import FavoriteButton from "@/components/FavoriteButton";
+import TrailerModal from "@/components/TrailerModal";
+import { authClient } from "@/lib/auth/client";
 import { Movie } from "@/lib/types";
 
-export default function MovieBrowser({ movies }: { movies: Movie[] }) {
+export default function MovieBrowser({
+  movies,
+  todayCounts = {},
+}: {
+  movies: Movie[];
+  todayCounts?: Record<string, number>;
+}) {
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState<string | null>(null);
+  const { data: session } = authClient.useSession();
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch("/api/favorites?idsOnly=1")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (body) setFavoriteIds(new Set(body.movieIds));
+      });
+  }, [session]);
+
+  const [trailerMovie, setTrailerMovie] = useState<Movie | null>(null);
+
+  function handleToggleFavorite(movieId: string, favorited: boolean) {
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      if (favorited) next.add(movieId);
+      else next.delete(movieId);
+      return next;
+    });
+  }
 
   const genres = useMemo(() => {
     const set = new Set<string>();
@@ -25,6 +56,7 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
 
   return (
     <div>
+      <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Now Showing</h2>
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-xs">
           <svg
@@ -76,10 +108,30 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
               href={`/movie/${movie.id}`}
               className="group transition-transform duration-200 hover:-translate-y-1"
             >
-              <MoviePoster
-                movie={movie}
-                className="ring-1 ring-black/10 group-hover:ring-black/30 dark:ring-white/10 dark:group-hover:ring-white/30"
-              />
+              <div className="relative">
+                <MoviePoster
+                  movie={movie}
+                  className="ring-1 ring-black/10 group-hover:ring-black/30 dark:ring-white/10 dark:group-hover:ring-white/30"
+                />
+                <FavoriteButton
+                  movieId={movie.id}
+                  favorited={favoriteIds.has(movie.id)}
+                  onToggle={handleToggleFavorite}
+                />
+                {movie.trailerKey && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTrailerMovie(movie);
+                    }}
+                    className="absolute bottom-2 left-2 z-10 flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100"
+                  >
+                    ▶ Trailer
+                  </button>
+                )}
+              </div>
               <div className="mt-2 px-0.5">
                 <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
                   {movie.title}
@@ -92,11 +144,18 @@ export default function MovieBrowser({ movies }: { movies: Movie[] }) {
                     </span>
                   )}
                 </p>
+                {(todayCounts[movie.id] ?? 0) >= 3 && (
+                  <p className="mt-0.5 text-[11px] font-medium text-orange-500 dark:text-orange-400">
+                    🔥 {todayCounts[movie.id]} booked today
+                  </p>
+                )}
               </div>
             </Link>
           ))}
         </div>
       )}
+
+      <TrailerModal movie={trailerMovie} onClose={() => setTrailerMovie(null)} />
     </div>
   );
 }
