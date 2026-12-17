@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import MoviePoster from "@/components/MoviePoster";
 import FavoriteButton from "@/components/FavoriteButton";
 import TrailerModal from "@/components/TrailerModal";
 import { authClient } from "@/lib/auth/client";
 import { Movie } from "@/lib/types";
+
+type SortOption = "default" | "title" | "rating" | "trending";
+
+const SORT_LABELS: Record<SortOption, string> = {
+  default: "Now Showing",
+  title: "Title A–Z",
+  rating: "Highest rated",
+  trending: "Most booked today",
+};
 
 export default function MovieBrowser({
   movies,
@@ -16,9 +25,13 @@ export default function MovieBrowser({
   todayCounts?: Record<string, number>;
 }) {
   const [query, setQuery] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [genre, setGenre] = useState<string | null>(null);
+  const [format, setFormat] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortOption>("default");
   const { data: session } = authClient.useSession();
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const searchBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!session?.user) return;
@@ -28,6 +41,16 @@ export default function MovieBrowser({
         if (body) setFavoriteIds(new Set(body.movieIds));
       });
   }, [session]);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const [trailerMovie, setTrailerMovie] = useState<Movie | null>(null);
 
@@ -48,17 +71,98 @@ export default function MovieBrowser({
     return Array.from(set).sort();
   }, [movies]);
 
+  const formats = useMemo(() => {
+    const set = new Set<string>();
+    for (const movie of movies) {
+      for (const st of movie.showtimes) set.add(st.format);
+    }
+    return Array.from(set).sort();
+  }, [movies]);
+
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return movies.filter((m) => m.title.toLowerCase().includes(q)).slice(0, 5);
+  }, [query, movies]);
+
+  // "Recommended for you": score movies by genre overlap with the signed-in
+  // user's favorites, excluding titles already favorited. Falls back to
+  // top-rated/most-booked when there's no favorites signal yet (or signed
+  // out), so the rail is never just empty.
+  const recommended = useMemo(() => {
+    if (favoriteIds.size === 0) {
+      return [...movies]
+        .sort((a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0) || (todayCounts[b.id] ?? 0) - (todayCounts[a.id] ?? 0))
+        .slice(0, 8);
+    }
+    const likedGenres = new Map<string, number>();
+    for (const m of movies) {
+      if (!favoriteIds.has(m.id)) continue;
+      for (const g of m.genre) likedGenres.set(g, (likedGenres.get(g) ?? 0) + 1);
+    }
+    return movies
+      .filter((m) => !favoriteIds.has(m.id))
+      .map((m) => ({
+        movie: m,
+        score: m.genre.reduce((sum, g) => sum + (likedGenres.get(g) ?? 0), 0),
+      }))
+      .filter((m) => m.score > 0)
+      .sort((a, b) => b.score - a.score || (b.movie.avgRating ?? 0) - (a.movie.avgRating ?? 0))
+      .slice(0, 8)
+      .map((m) => m.movie);
+  }, [movies, favoriteIds, todayCounts]);
+
   const filtered = movies.filter((movie) => {
     const matchesQuery = movie.title.toLowerCase().includes(query.trim().toLowerCase());
     const matchesGenre = !genre || movie.genre.includes(genre);
-    return matchesQuery && matchesGenre;
+    const matchesFormat = !format || movie.showtimes.some((st) => st.format === format);
+    return matchesQuery && matchesGenre && matchesFormat;
   });
+
+  const sorted = useMemo(() => {
+    const list = [...filtered];
+    switch (sort) {
+      case "title":
+        return list.sort((a, b) => a.title.localeCompare(b.title));
+      case "rating":
+        return list.sort((a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0));
+      case "trending":
+        return list.sort((a, b) => (todayCounts[b.id] ?? 0) - (todayCounts[a.id] ?? 0));
+      default:
+        return list;
+    }
+  }, [filtered, sort, todayCounts]);
 
   return (
     <div>
+      {recommended.length > 0 && (
+        <div className="mb-8">
+          <h2 className="mb-3 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+            {favoriteIds.size > 0 ? "Recommended for you" : "Trending now"}
+          </h2>
+          <div className="flex gap-4 overflow-x-auto pb-2">
+            {recommended.map((movie) => (
+              <Link
+                key={movie.id}
+                href={`/movie/${movie.id}`}
+                className="w-28 shrink-0 transition-transform duration-200 hover:-translate-y-1 sm:w-32"
+              >
+                <MoviePoster
+                  movie={movie}
+                  className="ring-1 ring-black/10 hover:ring-black/30 dark:ring-white/10 dark:hover:ring-white/30"
+                />
+                <p className="mt-1.5 truncate px-0.5 text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                  {movie.title}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-100">Now Showing</h2>
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
+        <div ref={searchBoxRef} className="relative w-full sm:max-w-xs">
           <svg
             viewBox="0 0 20 20"
             fill="none"
@@ -70,39 +174,75 @@ export default function MovieBrowser({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setShowSuggestions(true);
+            }}
+            onFocus={() => setShowSuggestions(true)}
             placeholder="Search movies…"
             className="w-full rounded-lg border border-black/10 bg-zinc-100 py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-500 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-100"
           />
+          {showSuggestions && suggestions.length > 0 && (
+            <div className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-black/10 bg-white shadow-lg dark:border-white/10 dark:bg-neutral-900">
+              {suggestions.map((m) => (
+                <Link
+                  key={m.id}
+                  href={`/movie/${m.id}`}
+                  onClick={() => setShowSuggestions(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-sm text-zinc-700 hover:bg-black/5 dark:text-zinc-300 dark:hover:bg-white/5"
+                >
+                  <span className="truncate">{m.title}</span>
+                  <span className="ml-auto shrink-0 text-xs text-zinc-500">{m.genre[0]}</span>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortOption)}
+          className="rounded-lg border border-black/10 bg-zinc-100 px-3 py-2 text-sm text-zinc-700 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-900 dark:text-zinc-300"
+        >
+          {Object.entries(SORT_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setGenre(null)}
-            className={chipClass(genre === null)}
-          >
-            All
+          <button type="button" onClick={() => setGenre(null)} className={chipClass(genre === null)}>
+            All genres
           </button>
           {genres.map((g) => (
-            <button
-              key={g}
-              type="button"
-              onClick={() => setGenre(g)}
-              className={chipClass(genre === g)}
-            >
+            <button key={g} type="button" onClick={() => setGenre(g)} className={chipClass(genre === g)}>
               {g}
             </button>
           ))}
         </div>
+        {formats.length > 1 && (
+          <div className="flex flex-wrap gap-2 border-l border-black/10 pl-4 dark:border-white/10">
+            <button type="button" onClick={() => setFormat(null)} className={chipClass(format === null)}>
+              All formats
+            </button>
+            {formats.map((f) => (
+              <button key={f} type="button" onClick={() => setFormat(f)} className={chipClass(format === f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {filtered.length === 0 ? (
+      {sorted.length === 0 ? (
         <p className="py-16 text-center text-sm text-zinc-500">
           No movies match your search.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((movie) => (
+          {sorted.map((movie) => (
             <Link
               key={movie.id}
               href={`/movie/${movie.id}`}

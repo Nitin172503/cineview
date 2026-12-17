@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import Header from "@/components/Header";
 import ToastProvider from "@/components/ui/ToastProvider";
 import ConfirmProvider from "@/components/ui/ConfirmProvider";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,6 +21,20 @@ export const metadata: Metadata = {
   title: "CineView — Book your seat, see the show",
   description:
     "Movie ticketing with a live visual preview of your seat and the view you'll actually get.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "CineView",
+  },
+  icons: {
+    icon: "/icons/icon-512.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f43f5e",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -35,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <ConfirmProvider>
               <Header />
               <main className="flex-1">{children}</main>
+              <ServiceWorkerRegister />
             </ConfirmProvider>
           </ToastProvider>
         </ThemeProvider>

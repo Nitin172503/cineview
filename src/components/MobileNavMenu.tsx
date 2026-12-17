@@ -61,6 +61,13 @@ export default function MobileNavMenu() {
             >
               Offers
             </Link>
+            <Link
+              href="/loyalty"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-zinc-600 hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
+            >
+              Loyalty
+            </Link>
             <AdminNavLink
               onNavigate={() => setOpen(false)}
               className="block px-4 py-2 text-zinc-600 hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"

@@ -1,14 +1,48 @@
 import { notFound } from "next/navigation";
-import { getMovieById, isFavorited, getAvailabilityByShowtime } from "@/db/queries";
+import Link from "next/link";
+import type { Metadata } from "next";
+import {
+  getMovieById,
+  isFavorited,
+  getAvailabilityByShowtime,
+  getSimilarMovies,
+} from "@/db/queries";
 import { auth } from "@/lib/auth/server";
 import MoviePoster from "@/components/MoviePoster";
 import ShowtimePicker from "@/components/ShowtimePicker";
 import MovieReviewsSection from "@/components/MovieReviewsSection";
 import FavoriteToggle from "@/components/FavoriteToggle";
+import ShareButton from "@/components/ShareButton";
 
 // The whole page depends on the route's `id` param, so there's no static
 // shell worth prerendering ahead of it.
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const movie = await getMovieById(id);
+  if (!movie) return {};
+  return {
+    title: `${movie.title} — CineView`,
+    description: movie.synopsis,
+    openGraph: {
+      title: movie.title,
+      description: movie.synopsis,
+      images: movie.posterUrl ? [{ url: movie.posterUrl }] : undefined,
+      type: "video.movie",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: movie.title,
+      description: movie.synopsis,
+      images: movie.posterUrl ? [movie.posterUrl] : undefined,
+    },
+  };
+}
 
 export default async function MoviePage({
   params,
@@ -23,9 +57,10 @@ export default async function MoviePage({
   if (!movie) notFound();
 
   const { data: session } = await auth.getSession();
-  const [favorited, availability] = await Promise.all([
+  const [favorited, availability, similar] = await Promise.all([
     session?.user ? isFavorited(session.user.id, movie.id) : Promise.resolve(false),
     getAvailabilityByShowtime(movie.id),
+    getSimilarMovies(movie.id),
   ]);
 
   return (
@@ -38,7 +73,14 @@ export default async function MoviePage({
             <p className={`inline-block rounded border px-2 py-0.5 text-xs font-medium ${movie.accent}`}>
               {movie.genre.join(" · ")}
             </p>
-            <FavoriteToggle movieId={movie.id} initialFavorited={favorited} />
+            <div className="flex items-center gap-2">
+              <FavoriteToggle movieId={movie.id} initialFavorited={favorited} />
+              <ShareButton
+                title={movie.title}
+                text={`Check out ${movie.title} on CineView`}
+                url={`/movie/${movie.id}`}
+              />
+            </div>
           </div>
           <h1 className="mt-2 text-3xl font-bold text-zinc-900 dark:text-zinc-100">{movie.title}</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-zinc-500">
@@ -77,6 +119,31 @@ export default async function MoviePage({
           <MovieReviewsSection movieId={movie.id} />
         </div>
       </div>
+
+      {similar.length > 0 && (
+        <div className="mt-12">
+          <h2 className="mb-4 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+            You might also like
+          </h2>
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
+            {similar.map((m) => (
+              <Link
+                key={m.id}
+                href={`/movie/${m.id}`}
+                className="group transition-transform duration-200 hover:-translate-y-1"
+              >
+                <MoviePoster
+                  movie={m}
+                  className="ring-1 ring-black/10 group-hover:ring-black/30 dark:ring-white/10 dark:group-hover:ring-white/30"
+                />
+                <p className="mt-2 truncate px-0.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  {m.title}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -9,8 +9,12 @@ import { CONCESSION_ITEMS } from "@/lib/concessions";
 import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
+import { LoyaltyTier } from "@/lib/loyalty";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
+// Mirrors db/queries.ts's POINTS_PER_DOLLAR -- kept separate since this is a
+// client component and that module pulls in server-only DB code.
+const POINTS_PER_DOLLAR_PREVIEW = 1;
 
 interface ShowtimeResponse {
   movie: Movie;
@@ -33,6 +37,7 @@ export default function CheckoutPage() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [checkingPromo, setCheckingPromo] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [loyaltyTier, setLoyaltyTier] = useState<LoyaltyTier | null>(null);
   const [redeemPoints, setRedeemPoints] = useState(false);
   const [isGift, setIsGift] = useState(false);
   const [giftRecipientName, setGiftRecipientName] = useState("");
@@ -44,7 +49,10 @@ export default function CheckoutPage() {
     fetch("/api/loyalty")
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (body) setLoyaltyPoints(body.points);
+        if (body) {
+          setLoyaltyPoints(body.points);
+          setLoyaltyTier(body.tier);
+        }
       });
   }, [session]);
 
@@ -337,6 +345,14 @@ export default function CheckoutPage() {
                   className="h-4 w-4"
                 />
               </label>
+            )}
+            {loyaltyTier && (
+              <p className="mt-2 text-xs text-zinc-500">
+                {loyaltyTier.icon} {loyaltyTier.label} members earn {loyaltyTier.multiplier}x
+                points — you&apos;ll earn ~
+                {Math.floor(grandTotal * POINTS_PER_DOLLAR_PREVIEW * loyaltyTier.multiplier)} on
+                this purchase.
+              </p>
             )}
           </div>
 

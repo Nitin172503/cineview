@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { useToast } from "@/components/ui/ToastProvider";
+import { LoyaltyTier } from "@/lib/loyalty";
 
 export default function UserMenu() {
   const router = useRouter();
@@ -13,13 +14,17 @@ export default function UserMenu() {
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [points, setPoints] = useState<number | null>(null);
+  const [tier, setTier] = useState<LoyaltyTier | null>(null);
 
   useEffect(() => {
     if (!session?.user) return;
     fetch("/api/loyalty")
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (body) setPoints(body.points);
+        if (body) {
+          setPoints(body.points);
+          setTier(body.tier);
+        }
       });
   }, [session]);
 
@@ -90,12 +95,26 @@ export default function UserMenu() {
                 {session.user.name}
               </p>
               <p className="truncate text-xs text-zinc-500">{session.user.email}</p>
-              {points !== null && (
-                <p className="mt-1.5 text-xs text-amber-500 dark:text-amber-400">
-                  ★ {points} point{points === 1 ? "" : "s"}
-                </p>
+              {points !== null && tier !== null && (
+                <div className="mt-1.5 flex items-center gap-1.5">
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${tier.badgeClass}`}
+                  >
+                    {tier.icon} {tier.label}
+                  </span>
+                  <span className="text-xs text-amber-500 dark:text-amber-400">
+                    ★ {points} point{points === 1 ? "" : "s"}
+                  </span>
+                </div>
               )}
             </div>
+            <Link
+              href="/loyalty"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 text-zinc-600 hover:bg-black/5 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/5 dark:hover:text-white"
+            >
+              Loyalty
+            </Link>
             <Link
               href="/bookings"
               onClick={() => setOpen(false)}

@@ -7,6 +7,8 @@ import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
 import MoviePoster from "@/components/MoviePoster";
+import AddToCalendar from "@/components/AddToCalendar";
+import ShareButton from "@/components/ShareButton";
 
 interface BookingResponse {
   booking: {
@@ -156,6 +158,22 @@ function ConfirmationContent() {
           </p>
           <QrGlyph seed={booking.id} />
         </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <AddToCalendar
+          movieTitle={movie.title}
+          duration={movie.duration}
+          date={showtime.date}
+          time={showtime.time}
+          theaterName={showtime.theater?.name}
+          bookingId={booking.id}
+        />
+        <ShareButton
+          title={`${movie.title} at CineView`}
+          text={`I'm seeing ${movie.title} at CineView — join me!`}
+          url={`/movie/${movie.id}`}
+        />
       </div>
 
       <div className="mt-6 text-center">

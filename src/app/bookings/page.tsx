@@ -7,6 +7,7 @@ import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import MoviePoster from "@/components/MoviePoster";
 import ReviewForm from "@/components/ReviewForm";
+import AddToCalendar from "@/components/AddToCalendar";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -236,6 +237,18 @@ function BookingCard({
             <p className="text-xs text-zinc-500 dark:text-zinc-600">
               {concessions.map((c) => `${c.quantity}× ${c.name}`).join(" · ")}
             </p>
+          )}
+          {!showReview && (
+            <div>
+              <AddToCalendar
+                movieTitle={movie.title}
+                duration={movie.duration}
+                date={showtime.date}
+                time={showtime.time}
+                theaterName={showtime.theater?.name}
+                bookingId={booking.id}
+              />
+            </div>
           )}
           {showReview && (
             <div className="flex flex-wrap items-center gap-3">

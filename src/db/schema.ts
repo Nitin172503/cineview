@@ -148,9 +148,13 @@ export const reviews = pgTable(
 
 // One row of points per user. 1 point earned per dollar spent; 100 points
 // redeem for $1 at checkout -- see loyalty queries for the exchange rate.
+// `points` is the spendable balance (goes down on redemption); `lifetimePoints`
+// only ever goes up and is what loyalty tiers (src/lib/loyalty.ts) are based
+// on, so redeeming points never bumps someone back down a tier.
 export const loyaltyAccounts = pgTable("loyalty_accounts", {
   userId: text("user_id").primaryKey(),
   points: integer("points").notNull().default(0),
+  lifetimePoints: integer("lifetime_points").notNull().default(0),
 });
 
 export const promoCodes = pgTable("promo_codes", {

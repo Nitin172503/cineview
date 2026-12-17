@@ -93,6 +93,25 @@ async function attachShowtimes(
   };
 }
 
+// Movies sharing at least one genre with `movieId`, ranked by genre-overlap
+// count then rating, for a "You might also like" rail on the detail page.
+export async function getSimilarMovies(movieId: string, limit = 4): Promise<Movie[]> {
+  const all = await listMovies();
+  const current = all.find((m) => m.id === movieId);
+  if (!current) return [];
+  const currentGenres = new Set(current.genre);
+  return all
+    .filter((m) => m.id !== movieId)
+    .map((m) => ({
+      movie: m,
+      overlap: m.genre.filter((g) => currentGenres.has(g)).length,
+    }))
+    .filter((m) => m.overlap > 0)
+    .sort((a, b) => b.overlap - a.overlap || (b.movie.avgRating ?? 0) - (a.movie.avgRating ?? 0))
+    .slice(0, limit)
+    .map((m) => m.movie);
+}
+
 export async function listTheaters(): Promise<Theater[]> {
   const db = getDb();
   return db.select().from(theaters);
@@ -210,14 +229,21 @@ export async function createBooking(input: CreateBookingInput) {
       ),
     );
   }
-  if (pointsDelta !== 0) {
+  if (pointsDelta !== 0 || pointsEarned > 0) {
     extraStatements.push(
       db
         .insert(loyaltyAccounts)
-        .values({ userId: input.userId, points: Math.max(pointsDelta, 0) })
+        .values({
+          userId: input.userId,
+          points: Math.max(pointsDelta, 0),
+          lifetimePoints: pointsEarned,
+        })
         .onConflictDoUpdate({
           target: loyaltyAccounts.userId,
-          set: { points: sql`greatest(0, ${loyaltyAccounts.points} + ${pointsDelta})` },
+          set: {
+            points: sql`greatest(0, ${loyaltyAccounts.points} + ${pointsDelta})`,
+            lifetimePoints: sql`${loyaltyAccounts.lifetimePoints} + ${pointsEarned}`,
+          },
         }),
     );
   }
@@ -785,6 +811,17 @@ export async function getLoyaltyPoints(userId: string): Promise<number> {
     .from(loyaltyAccounts)
     .where(eq(loyaltyAccounts.userId, userId));
   return row?.points ?? 0;
+}
+
+export async function getLoyaltyAccount(
+  userId: string,
+): Promise<{ points: number; lifetimePoints: number }> {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(loyaltyAccounts)
+    .where(eq(loyaltyAccounts.userId, userId));
+  return { points: row?.points ?? 0, lifetimePoints: row?.lifetimePoints ?? 0 };
 }
 
 // --- Promo codes ------------------------------------------------------------

@@ -7,6 +7,8 @@ export default auth.middleware({
   // CRON_SECRET check instead, since Vercel's scheduler sends no session.
   // /gift/[id] is a recipient's ticket link -- it has no account to sign
   // into, so it (and its API) must stay reachable anonymously too.
+  // /manifest.json, /sw.js and /icons are static PWA assets the browser
+  // fetches itself (not via user navigation), so they must never redirect.
   publicRoutes: [
     "/",
     "/movie",
@@ -16,6 +18,9 @@ export default auth.middleware({
     "/api/showtimes",
     "/api/cron",
     "/api/gift",
+    "/manifest.json",
+    "/sw.js",
+    "/icons",
   ],
 });
 

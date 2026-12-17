@@ -9,6 +9,7 @@ import {
   validatePromoCode,
   InvalidPromoCodeError,
   getLoyaltyPoints,
+  getLoyaltyAccount,
   POINTS_PER_DOLLAR,
   POINTS_PER_DOLLAR_REDEEMED,
 } from "@/db/queries";
@@ -16,6 +17,7 @@ import { generateSeatMap } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
 import { sendBookingConfirmationEmail, sendGiftTicketEmail } from "@/lib/email";
+import { getLoyaltyTier } from "@/lib/loyalty";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
@@ -174,7 +176,12 @@ export async function POST(request: NextRequest) {
   }
 
   const totalPrice = Math.max(preDiscountTotal - promoDiscount - pointsDiscount, 0);
-  const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR);
+  // Multiplier is based on the tier the user is in *before* this booking, so
+  // the booking that crosses a threshold earns at the old rate (the new rate
+  // applies starting next purchase).
+  const { lifetimePoints } = await getLoyaltyAccount(session.user.id);
+  const tier = getLoyaltyTier(lifetimePoints);
+  const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR * tier.multiplier);
 
   try {
     const { bookingId } = await createBooking({
