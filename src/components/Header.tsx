@@ -3,6 +3,7 @@ import UserMenu from "@/components/UserMenu";
 import MobileNavMenu from "@/components/MobileNavMenu";
 import AdminNavLink from "@/components/AdminNavLink";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function Header() {
   return (
@@ -33,6 +34,7 @@ export default function Header() {
             <AdminNavLink className="hover:text-zinc-900 dark:hover:text-white" />
           </nav>
           <ThemeToggle />
+          <NotificationBell />
           <MobileNavMenu />
           <UserMenu />
         </div>

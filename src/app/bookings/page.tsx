@@ -239,7 +239,7 @@ function BookingCard({
             </p>
           )}
           {!showReview && (
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
               <AddToCalendar
                 movieTitle={movie.title}
                 duration={movie.duration}
@@ -248,6 +248,12 @@ function BookingCard({
                 theaterName={showtime.theater?.name}
                 bookingId={booking.id}
               />
+              <Link
+                href={`/ticket/${booking.id}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+              >
+                🎟️ Wallet ticket
+              </Link>
             </div>
           )}
           {showReview && (

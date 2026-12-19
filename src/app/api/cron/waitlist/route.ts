@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getWaitlistNotifications, markWaitlistNotified } from "@/db/queries";
+import { getWaitlistNotifications, markWaitlistNotified, createNotification } from "@/db/queries";
 import { sendWaitlistAvailableEmail } from "@/lib/email";
 
 // Invoked on a schedule (see vercel.json) -- a public path, so it only does
@@ -20,6 +20,13 @@ export async function GET(request: NextRequest) {
       date: row.showtime.date,
       time: row.showtime.time,
       showtimeId: row.showtimeId,
+    });
+    await createNotification({
+      userId: row.userId,
+      type: "waitlist",
+      title: "A seat opened up",
+      body: `${row.movieTitle} (${row.showtime.date} · ${row.showtime.time}) has availability again.`,
+      link: `/movie/${row.showtime.movieId}`,
     });
     await markWaitlistNotified(row.showtimeId, row.userId);
     sent++;

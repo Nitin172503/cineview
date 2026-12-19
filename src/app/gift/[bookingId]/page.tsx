@@ -72,6 +72,15 @@ export default async function GiftTicketPage({
         </div>
       </div>
 
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Link
+          href={`/ticket/${booking.id}`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+        >
+          🎟️ View wallet ticket
+        </Link>
+      </div>
+
       <div className="mt-6 text-center">
         <Link
           href="/"

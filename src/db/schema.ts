@@ -207,3 +207,40 @@ export const favorites = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.movieId] })],
 );
+
+// In-app notification feed. `link` is an optional relative path the bell
+// dropdown navigates to on click; `readAt` is null until the user opens it.
+export const notifications = pgTable("notifications", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  type: text("type").notNull(), // "waitlist" | "referral" | "tier_upgrade" | "booking"
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  link: text("link"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Each user's personal, stable share code -- generated once, reused forever
+// (regenerating it would break links people already shared).
+export const referralCodes = pgTable("referral_codes", {
+  userId: text("user_id").primaryKey(),
+  code: text("code").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// One row per referred user, ever -- the primary key on referredUserId is
+// what makes a referral credit a one-time thing: a user can redeem at most
+// one referral code across their whole account history.
+export const referralRedemptions = pgTable("referral_redemptions", {
+  referredUserId: text("referred_user_id").primaryKey(),
+  referrerUserId: text("referrer_user_id").notNull(),
+  bookingId: text("booking_id").notNull(),
+  creditedAt: timestamp("credited_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

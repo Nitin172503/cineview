@@ -10,6 +10,7 @@ import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
 import { LoyaltyTier } from "@/lib/loyalty";
+import { PricingAdjustment } from "@/lib/pricing";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 // Mirrors db/queries.ts's POINTS_PER_DOLLAR -- kept separate since this is a
@@ -20,6 +21,7 @@ interface ShowtimeResponse {
   movie: Movie;
   showtime: Showtime;
   seats: Seat[];
+  pricing: PricingAdjustment;
 }
 
 export default function CheckoutPage() {
@@ -43,6 +45,7 @@ export default function CheckoutPage() {
   const [giftRecipientName, setGiftRecipientName] = useState("");
   const [giftRecipientEmail, setGiftRecipientEmail] = useState("");
   const [giftMessage, setGiftMessage] = useState("");
+  const [referralCode, setReferralCode] = useState("");
 
   useEffect(() => {
     if (!session?.user) return;
@@ -81,10 +84,12 @@ export default function CheckoutPage() {
     [data, seatIds],
   );
 
-  const subtotal = selectedSeats.reduce(
+  const rawSubtotal = selectedSeats.reduce(
     (sum, s) => sum + SEAT_CLASSES[s.classId].price,
     0,
   );
+  const pricing = data?.pricing;
+  const subtotal = pricing ? Math.round(rawSubtotal * pricing.multiplier) : rawSubtotal;
   const fees = selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = CONCESSION_ITEMS.reduce(
     (sum, item) => sum + item.price * (concessions[item.id] ?? 0),
@@ -195,6 +200,7 @@ export default function CheckoutPage() {
             quantity,
           })),
           promoCode: promo?.code,
+          referralCode: referralCode.trim() || undefined,
           pointsToRedeem,
           giftRecipientName: isGift ? giftRecipientName : undefined,
           giftRecipientEmail: isGift ? giftRecipientEmail : undefined,
@@ -333,6 +339,18 @@ export default function CheckoutPage() {
             )}
             {promoError && <p className="mt-1.5 text-sm text-rose-400">{promoError}</p>}
 
+            <div className="mt-4">
+              <label className="text-xs font-medium text-zinc-500">
+                Referral code (optional)
+              </label>
+              <input
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value)}
+                placeholder="CVABC123"
+                className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm uppercase text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+              />
+            </div>
+
             {loyaltyPoints > 0 && (
               <label className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-700 dark:text-zinc-300">
                 <span>
@@ -439,9 +457,21 @@ export default function CheckoutPage() {
           <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
             <div className="space-y-1.5 text-sm">
               <Row label="Tickets" value={`$${subtotal}`} />
+              {pricing && pricing.kind !== "none" && (
+                <p
+                  className={`text-xs ${pricing.kind === "surge" ? "text-orange-500 dark:text-orange-400" : "text-emerald-500 dark:text-emerald-400"}`}
+                >
+                  {pricing.label} applied to ticket pricing
+                </p>
+              )}
               <Row label="Convenience fee" value={`$${fees}`} />
               {concessionsTotal > 0 && <Row label="Concessions" value={`$${concessionsTotal}`} />}
               {promoDiscount > 0 && <Row label={`Promo (${promo!.code})`} value={`−$${promoDiscount}`} />}
+              {referralCode.trim() && (
+                <p className="text-xs text-zinc-500">
+                  Referral code applied — $5 off if valid, shown on your confirmation.
+                </p>
+              )}
               {pointsDiscount > 0 && <Row label="Points redeemed" value={`−$${pointsDiscount}`} />}
               <div className="my-2 border-t border-black/10 dark:border-white/10" />
               <Row label="Total" value={`$${grandTotal}`} bold />

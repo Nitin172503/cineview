@@ -15,6 +15,9 @@ import {
   showtimeWaitlist,
   movieNotify,
   favorites,
+  notifications,
+  referralCodes,
+  referralRedemptions,
 } from "./schema";
 import type { Movie, Showtime, Theater } from "@/lib/types";
 import { TOTAL_SEATS } from "@/lib/seatLayout";
@@ -164,6 +167,10 @@ export interface CreateBookingInput {
   giftRecipientEmail?: string;
   giftRecipientName?: string;
   giftMessage?: string;
+  // Set only on a user's first-ever booking when they redeemed someone
+  // else's referral code -- credits that referrer, atomically with this
+  // booking (see REFERRAL_BONUS_POINTS).
+  referrerUserId?: string;
 }
 
 export class SeatUnavailableError extends Error {
@@ -253,6 +260,40 @@ export async function createBooking(input: CreateBookingInput) {
         .update(promoCodes)
         .set({ usesCount: sql`${promoCodes.usesCount} + 1` })
         .where(eq(promoCodes.code, input.promoCode)),
+    );
+  }
+  if (input.referrerUserId) {
+    extraStatements.push(
+      db
+        .insert(referralRedemptions)
+        .values({
+          referredUserId: input.userId,
+          referrerUserId: input.referrerUserId,
+          bookingId,
+        })
+        .onConflictDoNothing({ target: referralRedemptions.referredUserId }),
+      db
+        .insert(loyaltyAccounts)
+        .values({
+          userId: input.referrerUserId,
+          points: REFERRAL_BONUS_POINTS,
+          lifetimePoints: REFERRAL_BONUS_POINTS,
+        })
+        .onConflictDoUpdate({
+          target: loyaltyAccounts.userId,
+          set: {
+            points: sql`${loyaltyAccounts.points} + ${REFERRAL_BONUS_POINTS}`,
+            lifetimePoints: sql`${loyaltyAccounts.lifetimePoints} + ${REFERRAL_BONUS_POINTS}`,
+          },
+        }),
+      db.insert(notifications).values({
+        id: `N-${Math.random().toString(36).slice(2, 10)}`,
+        userId: input.referrerUserId,
+        type: "referral",
+        title: "Referral bonus earned",
+        body: `${input.customerName} just booked using your referral code — you earned ${REFERRAL_BONUS_POINTS} points ($${REFERRAL_BONUS_POINTS / POINTS_PER_DOLLAR_REDEEMED}).`,
+        link: "/referrals",
+      }),
     );
   }
 
@@ -1058,4 +1099,133 @@ export async function getGiftBookingView(bookingId: string) {
   const movie = await getMovieById(result.booking.movieId);
   const showtime = movie?.showtimes.find((s) => s.id === result.booking.showtimeId);
   return { booking: result.booking, seats: result.seats, movie, showtime };
+}
+
+// Public "wallet" ticket view for any booking -- same bearer-token trust
+// model as getGiftBookingView (the booking id is the secret), just without
+// the gift-only restriction, so a booking's own owner can hand this link or
+// its QR code to door staff without needing them signed in.
+export async function getTicketView(bookingId: string) {
+  const result = await getBookingById(bookingId);
+  if (!result) return undefined;
+
+  const movie = await getMovieById(result.booking.movieId);
+  const showtime = movie?.showtimes.find((s) => s.id === result.booking.showtimeId);
+  return { booking: result.booking, seats: result.seats, movie, showtime };
+}
+
+export async function hasAnyBooking(userId: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(eq(bookings.userId, userId))
+    .limit(1);
+  return Boolean(row);
+}
+
+// --- In-app notifications ---------------------------------------------------
+export async function createNotification(input: {
+  userId: string;
+  type: string;
+  title: string;
+  body: string;
+  link?: string;
+}): Promise<void> {
+  const db = getDb();
+  await db.insert(notifications).values({
+    id: `N-${Math.random().toString(36).slice(2, 10)}`,
+    userId: input.userId,
+    type: input.type,
+    title: input.title,
+    body: input.body,
+    link: input.link,
+  });
+}
+
+export async function listNotifications(userId: string, limit = 20) {
+  const db = getDb();
+  return db
+    .select()
+    .from(notifications)
+    .where(eq(notifications.userId, userId))
+    .orderBy(sql`${notifications.createdAt} desc`)
+    .limit(limit);
+}
+
+export async function getUnreadNotificationCount(userId: string): Promise<number> {
+  const db = getDb();
+  const [row] = await db
+    .select({ count: sql<string>`count(*)` })
+    .from(notifications)
+    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+  return Number(row?.count ?? 0);
+}
+
+export async function markNotificationRead(id: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .update(notifications)
+    .set({ readAt: sql`now()` })
+    .where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .update(notifications)
+    .set({ readAt: sql`now()` })
+    .where(and(eq(notifications.userId, userId), isNull(notifications.readAt)));
+}
+
+// --- Referral program --------------------------------------------------------
+// $5 flat off the referred user's first booking; the referrer earns the
+// loyalty-point equivalent once that booking goes through. Both are applied
+// inside createBooking's own db.batch (see CreateBookingInput.referrerUserId)
+// so the discount, the credit, and the one-time redemption record are all
+// atomic with the booking itself.
+export const REFERRAL_DISCOUNT = 5;
+export const REFERRAL_BONUS_POINTS = 500;
+
+export async function getOrCreateReferralCode(userId: string): Promise<string> {
+  const db = getDb();
+  const [existing] = await db
+    .select()
+    .from(referralCodes)
+    .where(eq(referralCodes.userId, userId));
+  if (existing) return existing.code;
+
+  const code = `CV${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  await db.insert(referralCodes).values({ userId, code }).onConflictDoNothing({
+    target: referralCodes.userId,
+  });
+  const [row] = await db
+    .select()
+    .from(referralCodes)
+    .where(eq(referralCodes.userId, userId));
+  return row!.code;
+}
+
+export async function resolveReferralCode(rawCode: string): Promise<string | undefined> {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(referralCodes)
+    .where(sql`upper(${referralCodes.code}) = upper(${rawCode.trim()})`);
+  return row?.userId;
+}
+
+export async function getReferralStats(userId: string): Promise<{
+  code: string;
+  redemptions: number;
+  pointsEarned: number;
+}> {
+  const code = await getOrCreateReferralCode(userId);
+  const db = getDb();
+  const [row] = await db
+    .select({ count: sql<string>`count(*)` })
+    .from(referralRedemptions)
+    .where(eq(referralRedemptions.referrerUserId, userId));
+  const redemptions = Number(row?.count ?? 0);
+  return { code, redemptions, pointsEarned: redemptions * REFERRAL_BONUS_POINTS };
 }

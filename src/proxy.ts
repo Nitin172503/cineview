@@ -14,6 +14,7 @@ export default auth.middleware({
     "/movie",
     "/offers",
     "/gift",
+    "/ticket",
     "/api/movies",
     "/api/showtimes",
     "/api/cron",
