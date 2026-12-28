@@ -802,6 +802,7 @@ export async function getBookingsNeedingReminders() {
       booking: bookings,
       showtime: showtimes,
       movieTitle: movies.title,
+      posterUrl: movies.posterUrl,
     })
     .from(bookings)
     .innerJoin(showtimes, eq(bookings.showtimeId, showtimes.id))
@@ -962,6 +963,7 @@ export async function getWaitlistNotifications() {
       userId: showtimeWaitlist.userId,
       showtime: showtimes,
       movieTitle: movies.title,
+      posterUrl: movies.posterUrl,
     })
     .from(showtimeWaitlist)
     .innerJoin(showtimes, eq(showtimeWaitlist.showtimeId, showtimes.id))

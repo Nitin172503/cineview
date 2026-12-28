@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
     await sendWaitlistAvailableEmail({
       to: row.email,
       movieTitle: row.movieTitle,
+      posterUrl: row.posterUrl ?? undefined,
       date: row.showtime.date,
       time: row.showtime.time,
       showtimeId: row.showtimeId,

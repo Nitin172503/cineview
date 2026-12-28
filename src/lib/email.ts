@@ -77,11 +77,29 @@ function detailRow(label: string, value: string, bold = false): string {
   </tr>`;
 }
 
+// The movie-details card used by the confirmation, reminder, and gift
+// emails -- a poster thumbnail beside the text when one is available, a
+// table layout (not flex) so Outlook renders the two columns correctly.
+function posterCard(posterUrl: string | undefined, innerHtml: string): string {
+  const posterCell = posterUrl
+    ? `<td style="width: 64px; vertical-align: top; padding-right: 14px;">
+        <img src="${escapeHtml(posterUrl)}" width="64" height="96" alt="" style="width: 64px; height: 96px; object-fit: cover; border-radius: 8px; display: block;" />
+      </td>`
+    : "";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
+    <tr>
+      ${posterCell}
+      <td style="vertical-align: top;">${innerHtml}</td>
+    </tr>
+  </table>`;
+}
+
 export async function sendBookingConfirmationEmail(params: {
   to: string;
   bookingId: string;
   customerName: string;
   movieTitle: string;
+  posterUrl?: string;
   date: string;
   time: string;
   format: string;
@@ -101,22 +119,22 @@ export async function sendBookingConfirmationEmail(params: {
       : "";
   const ticketLink = `${getSiteUrl()}/ticket/${params.bookingId}`;
 
+  const cardInner = `
+    <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+    <p style="margin: 0 0 14px; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.format)} · ${escapeHtml(params.hall)}</p>
+    <p style="margin: 0 0 14px;">${seatPills(params.seatIds)}</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px dashed #d4d4d8; padding-top: 8px;">
+      ${concessionsRow}
+      ${detailRow("Total paid", `$${params.totalPrice}`, true)}
+    </table>
+  `;
+
   const bodyHtml = `
     <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Booking confirmed</p>
     <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">You're all set, ${escapeHtml(params.customerName)}!</h1>
     <p style="margin: 0 0 20px; font-size: 13px; color: #9a9a9a;">${escapeHtml(params.bookingId)}</p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
-      <tr><td>
-        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
-        <p style="margin: 0 0 14px; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.format)} · ${escapeHtml(params.hall)}</p>
-        <p style="margin: 0 0 14px;">${seatPills(params.seatIds)}</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px dashed #d4d4d8; padding-top: 8px;">
-          ${concessionsRow}
-          ${detailRow("Total paid", `$${params.totalPrice}`, true)}
-        </table>
-      </td></tr>
-    </table>
+    ${posterCard(params.posterUrl, cardInner)}
 
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
       ${ctaButton(ticketLink, "🎟️ View wallet ticket")}
@@ -141,6 +159,7 @@ export async function sendShowtimeReminderEmail(params: {
   bookingId: string;
   customerName: string;
   movieTitle: string;
+  posterUrl?: string;
   date: string;
   time: string;
   hall: string;
@@ -148,17 +167,16 @@ export async function sendShowtimeReminderEmail(params: {
   if (!process.env.RESEND_API_KEY) return;
 
   const ticketLink = `${getSiteUrl()}/ticket/${params.bookingId}`;
+  const cardInner = `
+    <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+    <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.hall)}</p>
+  `;
   const bodyHtml = `
     <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Starting soon</p>
     <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">See you soon, ${escapeHtml(params.customerName)}!</h1>
     <p style="margin: 0 0 20px; font-size: 13px; color: #9a9a9a;">${escapeHtml(params.bookingId)}</p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
-      <tr><td>
-        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
-        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.hall)}</p>
-      </td></tr>
-    </table>
+    ${posterCard(params.posterUrl, cardInner)}
 
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
       ${ctaButton(ticketLink, "🎟️ View wallet ticket")}
@@ -181,6 +199,7 @@ export async function sendShowtimeReminderEmail(params: {
 export async function sendWaitlistAvailableEmail(params: {
   to: string;
   movieTitle: string;
+  posterUrl?: string;
   date: string;
   time: string;
   showtimeId: string;
@@ -188,16 +207,15 @@ export async function sendWaitlistAvailableEmail(params: {
   if (!process.env.RESEND_API_KEY) return;
 
   const link = `${getSiteUrl()}/`;
+  const cardInner = `
+    <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+    <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
+  `;
   const bodyHtml = `
     <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Good news</p>
     <h1 style="margin: 0 0 20px; font-size: 22px; color: #18181b;">A seat just opened up!</h1>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
-      <tr><td>
-        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
-        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
-      </td></tr>
-    </table>
+    ${posterCard(params.posterUrl, cardInner)}
 
     <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
       ${ctaButton(link, "Book it now")}
@@ -223,6 +241,7 @@ export async function sendGiftTicketEmail(params: {
   senderName: string;
   message?: string;
   movieTitle: string;
+  posterUrl?: string;
   date: string;
   time: string;
   bookingId: string;
@@ -231,23 +250,22 @@ export async function sendGiftTicketEmail(params: {
 
   const link = `${getSiteUrl()}/gift/${params.bookingId}`;
   const messageBlock = params.message
-    ? `<p style="margin: 14px 0 0; padding: 12px 14px; background-color: #fafafa; border-left: 3px solid #f43f5e; border-radius: 6px; font-size: 13px; font-style: italic; color: #52525b;">“${escapeHtml(params.message)}”</p>`
+    ? `<p style="margin: 14px 0 0; padding: 12px 14px; background-color: #ffffff; border-left: 3px solid #f43f5e; border-radius: 6px; font-size: 13px; font-style: italic; color: #52525b;">“${escapeHtml(params.message)}”</p>`
     : "";
+  const cardInner = `
+    <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+    <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
+    ${messageBlock}
+  `;
 
   const bodyHtml = `
     <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">🎁 You've got a gift</p>
     <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">You've got tickets, ${escapeHtml(params.recipientName)}!</h1>
     <p style="margin: 0 0 20px; font-size: 13px; color: #71717a;">${escapeHtml(params.senderName)} sent you tickets to see:</p>
 
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 4px;">
-      <tr><td>
-        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
-        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
-        ${messageBlock}
-      </td></tr>
-    </table>
+    ${posterCard(params.posterUrl, cardInner)}
 
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 16px;"><tr><td>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 4px;"><tr><td>
       ${ctaButton(link, "View your tickets")}
     </td></tr></table>
     <p style="margin: 16px 0 0; font-size: 12px; color: #a1a1aa;">No account needed — just open the link above on the day of the show.</p>
