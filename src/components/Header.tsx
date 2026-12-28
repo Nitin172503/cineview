@@ -3,6 +3,7 @@ import UserMenu from "@/components/UserMenu";
 import MobileNavMenu from "@/components/MobileNavMenu";
 import AdminNavLink from "@/components/AdminNavLink";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationBell from "@/components/NotificationBell";
 
 export default function Header() {
   return (
@@ -24,12 +25,16 @@ export default function Header() {
             <Link href="/bookings" className="hover:text-zinc-900 dark:hover:text-white">
               My Bookings
             </Link>
+            <Link href="/watchlist" className="hover:text-zinc-900 dark:hover:text-white">
+              My List
+            </Link>
             <Link href="/offers" className="hover:text-zinc-900 dark:hover:text-white">
               Offers
             </Link>
             <AdminNavLink className="hover:text-zinc-900 dark:hover:text-white" />
           </nav>
           <ThemeToggle />
+          <NotificationBell />
           <MobileNavMenu />
           <UserMenu />
         </div>

@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
       bookingId: row.booking.id,
       customerName: row.booking.customerName,
       movieTitle: row.movieTitle,
+      posterUrl: row.posterUrl ?? undefined,
       date: row.showtime.date,
       time: row.showtime.time,
       hall: row.showtime.hall,

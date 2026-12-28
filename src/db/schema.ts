@@ -65,6 +65,12 @@ export const bookings = pgTable("bookings", {
   discount: integer("discount").notNull().default(0),
   pointsRedeemed: integer("points_redeemed").notNull().default(0),
   pointsEarned: integer("points_earned").notNull().default(0),
+  // Set when this booking was purchased as a gift -- the recipient views it
+  // at /gift/[bookingId] (the booking id itself is the bearer secret, same
+  // trust model as an e-ticket) without needing to sign in or be its owner.
+  giftRecipientEmail: text("gift_recipient_email"),
+  giftRecipientName: text("gift_recipient_name"),
+  giftMessage: text("gift_message"),
 });
 
 // One row per concession item added to a booking. Price is a snapshot (like
@@ -142,9 +148,13 @@ export const reviews = pgTable(
 
 // One row of points per user. 1 point earned per dollar spent; 100 points
 // redeem for $1 at checkout -- see loyalty queries for the exchange rate.
+// `points` is the spendable balance (goes down on redemption); `lifetimePoints`
+// only ever goes up and is what loyalty tiers (src/lib/loyalty.ts) are based
+// on, so redeeming points never bumps someone back down a tier.
 export const loyaltyAccounts = pgTable("loyalty_accounts", {
   userId: text("user_id").primaryKey(),
   points: integer("points").notNull().default(0),
+  lifetimePoints: integer("lifetime_points").notNull().default(0),
 });
 
 export const promoCodes = pgTable("promo_codes", {
@@ -182,3 +192,55 @@ export const movieNotify = pgTable(
   },
   (table) => [primaryKey({ columns: [table.movieId, table.userId] })],
 );
+
+// A user's watchlist. No FK to movies -- a favorited title that later leaves
+// the catalog should just quietly drop out of "My List" (filtered at read
+// time), not break this table.
+export const favorites = pgTable(
+  "favorites",
+  {
+    userId: text("user_id").notNull(),
+    movieId: text("movie_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.movieId] })],
+);
+
+// In-app notification feed. `link` is an optional relative path the bell
+// dropdown navigates to on click; `readAt` is null until the user opens it.
+export const notifications = pgTable("notifications", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  type: text("type").notNull(), // "waitlist" | "referral" | "tier_upgrade" | "booking"
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  link: text("link"),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// Each user's personal, stable share code -- generated once, reused forever
+// (regenerating it would break links people already shared).
+export const referralCodes = pgTable("referral_codes", {
+  userId: text("user_id").primaryKey(),
+  code: text("code").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// One row per referred user, ever -- the primary key on referredUserId is
+// what makes a referral credit a one-time thing: a user can redeem at most
+// one referral code across their whole account history.
+export const referralRedemptions = pgTable("referral_redemptions", {
+  referredUserId: text("referred_user_id").primaryKey(),
+  referrerUserId: text("referrer_user_id").notNull(),
+  bookingId: text("booking_id").notNull(),
+  creditedAt: timestamp("credited_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

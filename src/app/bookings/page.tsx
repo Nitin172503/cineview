@@ -7,6 +7,7 @@ import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import MoviePoster from "@/components/MoviePoster";
 import ReviewForm from "@/components/ReviewForm";
+import AddToCalendar from "@/components/AddToCalendar";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { useToast } from "@/components/ui/ToastProvider";
 
@@ -237,7 +238,39 @@ function BookingCard({
               {concessions.map((c) => `${c.quantity}× ${c.name}`).join(" · ")}
             </p>
           )}
-          {showReview && <ReviewForm movieId={movie.id} compact />}
+          {!showReview && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AddToCalendar
+                movieTitle={movie.title}
+                duration={movie.duration}
+                date={showtime.date}
+                time={showtime.time}
+                theaterName={showtime.theater?.name}
+                bookingId={booking.id}
+              />
+              <Link
+                href={`/ticket/${booking.id}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+              >
+                🎟️ Wallet ticket
+              </Link>
+            </div>
+          )}
+          {showReview && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={
+                  showtime.theaterId
+                    ? `/movie/${movie.id}?theater=${showtime.theaterId}`
+                    : `/movie/${movie.id}`
+                }
+                className="rounded-md border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:border-black/30 hover:text-zinc-900 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30 dark:hover:text-white"
+              >
+                Book again
+              </Link>
+              <ReviewForm movieId={movie.id} compact />
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -3,19 +3,27 @@ import { auth } from "@/lib/auth/server";
 import {
   getMovieById,
   getShowtimeById,
+  getBookedSeatIds,
   createBooking,
   listBookingsForUser,
   SeatUnavailableError,
   validatePromoCode,
   InvalidPromoCodeError,
   getLoyaltyPoints,
+  getLoyaltyAccount,
   POINTS_PER_DOLLAR,
   POINTS_PER_DOLLAR_REDEEMED,
+  resolveReferralCode,
+  hasAnyBooking,
+  REFERRAL_DISCOUNT,
+  createNotification,
 } from "@/db/queries";
-import { generateSeatMap } from "@/lib/seatLayout";
+import { generateSeatMap, TOTAL_SEATS } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
-import { sendBookingConfirmationEmail } from "@/lib/email";
+import { sendBookingConfirmationEmail, sendGiftTicketEmail } from "@/lib/email";
+import { getLoyaltyTier } from "@/lib/loyalty";
+import { getPricingAdjustment } from "@/lib/pricing";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
@@ -60,6 +68,14 @@ export async function POST(request: NextRequest) {
   const rawConcessions: unknown = body?.concessions;
   const promoCode: unknown = body?.promoCode;
   const pointsToRedeem = Number.isInteger(body?.pointsToRedeem) ? body.pointsToRedeem : 0;
+  const giftRecipientEmail: unknown = body?.giftRecipientEmail;
+  const giftRecipientName: unknown = body?.giftRecipientName;
+  const giftMessage: unknown = body?.giftMessage;
+  const referralCode: unknown = body?.referralCode;
+  const isGift = typeof giftRecipientEmail === "string" && giftRecipientEmail.trim().length > 0;
+  if (isGift && typeof giftRecipientName !== "string") {
+    return NextResponse.json({ error: "Recipient name is required for a gift" }, { status: 400 });
+  }
 
   if (
     typeof showtimeId !== "string" ||
@@ -130,7 +146,16 @@ export async function POST(request: NextRequest) {
   );
 
   const validSeats = seats as { seatId: string; seatClass: string; price: number }[];
-  const subtotal = validSeats.reduce((sum, s) => sum + s.price, 0);
+  const rawSubtotal = validSeats.reduce((sum, s) => sum + s.price, 0);
+
+  // Dynamic pricing applies to seat price only, never fees or concessions,
+  // and is recomputed server-side from the showtime's current occupancy --
+  // the client's preview is never trusted for the final charge.
+  const bookedSeatIds = await getBookedSeatIds(showtimeId);
+  const occupancyRatio = bookedSeatIds.length / TOTAL_SEATS;
+  const pricing = getPricingAdjustment({ date: showtimeRow.date, occupancyRatio });
+  const subtotal = Math.round(rawSubtotal * pricing.multiplier);
+
   const fees = seatIds.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = validConcessions.reduce((sum, c) => sum + c.price * c.quantity, 0);
   const preDiscountTotal = subtotal + fees + concessionsTotal;
@@ -155,19 +180,48 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Referral discount: $5 off, only on this user's first-ever booking, and
+  // never for redeeming your own code. Stacks with a promo code, not with
+  // points redemption's own cap (computed below against the post-referral
+  // total).
+  let referralDiscount = 0;
+  let referrerUserId: string | undefined;
+  if (typeof referralCode === "string" && referralCode.trim()) {
+    const resolvedReferrerId = await resolveReferralCode(referralCode);
+    if (!resolvedReferrerId) {
+      return NextResponse.json({ error: "That referral code isn't valid." }, { status: 400 });
+    }
+    if (resolvedReferrerId !== session.user.id && !(await hasAnyBooking(session.user.id))) {
+      referrerUserId = resolvedReferrerId;
+      referralDiscount = Math.min(REFERRAL_DISCOUNT, Math.max(preDiscountTotal - promoDiscount, 0));
+    }
+  }
+
   let pointsRedeemed = 0;
   let pointsDiscount = 0;
   if (pointsToRedeem > 0) {
     const balance = await getLoyaltyPoints(session.user.id);
     pointsRedeemed = Math.min(pointsToRedeem, balance);
-    const remainingAfterPromo = Math.max(preDiscountTotal - promoDiscount, 0);
-    const maxRedeemableForTotal = remainingAfterPromo * POINTS_PER_DOLLAR_REDEEMED;
+    const remainingAfterOtherDiscounts = Math.max(
+      preDiscountTotal - promoDiscount - referralDiscount,
+      0,
+    );
+    const maxRedeemableForTotal = remainingAfterOtherDiscounts * POINTS_PER_DOLLAR_REDEEMED;
     pointsRedeemed = Math.min(pointsRedeemed, maxRedeemableForTotal);
     pointsDiscount = Math.floor(pointsRedeemed / POINTS_PER_DOLLAR_REDEEMED);
   }
 
-  const totalPrice = Math.max(preDiscountTotal - promoDiscount - pointsDiscount, 0);
-  const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR);
+  const totalPrice = Math.max(
+    preDiscountTotal - promoDiscount - referralDiscount - pointsDiscount,
+    0,
+  );
+  // Multiplier is based on the tier the user is in *before* this booking, so
+  // the booking that crosses a threshold earns at the old rate (the new rate
+  // applies starting next purchase).
+  const { lifetimePoints } = await getLoyaltyAccount(session.user.id);
+  const tier = getLoyaltyTier(lifetimePoints);
+  const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR * tier.multiplier);
+  const newTier = getLoyaltyTier(lifetimePoints + pointsEarned);
 
   try {
     const { bookingId } = await createBooking({
@@ -179,17 +233,51 @@ export async function POST(request: NextRequest) {
       seats: validSeats,
       concessions: validConcessions,
       promoCode: appliedPromoCode,
-      discount: promoDiscount + pointsDiscount,
+      discount: promoDiscount + referralDiscount + pointsDiscount,
       pointsRedeemed,
       pointsEarned,
+      giftRecipientEmail: isGift ? giftRecipientEmail.trim() : undefined,
+      giftRecipientName: isGift ? (giftRecipientName as string).trim() : undefined,
+      giftMessage: isGift && typeof giftMessage === "string" ? giftMessage.trim() : undefined,
+      referrerUserId,
     });
 
-    if (session.user.email) {
+    if (newTier.id !== tier.id) {
+      void createNotification({
+        userId: session.user.id,
+        type: "tier_upgrade",
+        title: `Welcome to ${newTier.label}`,
+        body: `You've reached ${newTier.icon} ${newTier.label} status — you now earn ${newTier.multiplier}x points on every booking.`,
+        link: "/loyalty",
+      });
+    }
+    void createNotification({
+      userId: session.user.id,
+      type: "booking",
+      title: "Booking confirmed",
+      body: `Your tickets for ${movie.title} on ${showtimeRow.date} are confirmed.`,
+      link: `/confirmation?bookingId=${bookingId}`,
+    });
+
+    if (isGift) {
+      void sendGiftTicketEmail({
+        to: giftRecipientEmail.trim(),
+        recipientName: (giftRecipientName as string).trim(),
+        senderName: name,
+        message: typeof giftMessage === "string" ? giftMessage.trim() : undefined,
+        movieTitle: movie.title,
+        posterUrl: movie.posterUrl,
+        date: showtimeRow.date,
+        time: showtimeRow.time,
+        bookingId,
+      });
+    } else if (session.user.email) {
       void sendBookingConfirmationEmail({
         to: session.user.email,
         bookingId,
         customerName: name,
         movieTitle: movie.title,
+        posterUrl: movie.posterUrl,
         date: showtimeRow.date,
         time: showtimeRow.time,
         format: showtimeRow.format,
@@ -203,7 +291,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    return NextResponse.json({ bookingId, totalPrice });
+    return NextResponse.json({ bookingId, totalPrice, isGift });
   } catch (err) {
     if (err instanceof SeatUnavailableError) {
       return NextResponse.json(

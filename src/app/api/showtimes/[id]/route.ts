@@ -5,8 +5,9 @@ import {
   getBookedSeatIds,
   getActiveHeldSeatIds,
 } from "@/db/queries";
-import { generateSeatMap, applyBookedSeats, applyHeldSeats } from "@/lib/seatLayout";
+import { generateSeatMap, applyBookedSeats, applyHeldSeats, TOTAL_SEATS } from "@/lib/seatLayout";
 import { getOrCreateHoldToken } from "@/lib/holdToken";
+import { getPricingAdjustment } from "@/lib/pricing";
 
 export async function GET(
   _request: NextRequest,
@@ -35,5 +36,10 @@ export async function GET(
     heldSeatIds,
   );
 
-  return NextResponse.json({ movie, showtime, seats });
+  const pricing = getPricingAdjustment({
+    date: showtime.date,
+    occupancyRatio: bookedSeatIds.length / TOTAL_SEATS,
+  });
+
+  return NextResponse.json({ movie, showtime, seats, pricing });
 }

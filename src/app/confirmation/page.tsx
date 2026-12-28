@@ -7,6 +7,8 @@ import { SEAT_CLASSES } from "@/lib/seatClasses";
 import { Movie, SeatClassId, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
 import MoviePoster from "@/components/MoviePoster";
+import AddToCalendar from "@/components/AddToCalendar";
+import ShareButton from "@/components/ShareButton";
 
 interface BookingResponse {
   booking: {
@@ -14,6 +16,7 @@ interface BookingResponse {
     customerName: string;
     totalPrice: number;
     createdAt: string;
+    giftRecipientName?: string | null;
   };
   seats: { seatId: string; seatClass: string; price: number }[];
   concessions: { itemId: string; name: string; quantity: number; price: number }[];
@@ -92,7 +95,9 @@ function ConfirmationContent() {
         </span>
         <h1 className="mt-3 text-2xl font-bold text-zinc-900 dark:text-zinc-100">Booking confirmed</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Thanks, {booking.customerName}. Your ticket is ready.
+          {booking.giftRecipientName
+            ? `🎁 Sent to ${booking.giftRecipientName} — they'll get an email with their tickets.`
+            : `Thanks, ${booking.customerName}. Your ticket is ready.`}
         </p>
       </div>
 
@@ -153,6 +158,28 @@ function ConfirmationContent() {
           </p>
           <QrGlyph seed={booking.id} />
         </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <AddToCalendar
+          movieTitle={movie.title}
+          duration={movie.duration}
+          date={showtime.date}
+          time={showtime.time}
+          theaterName={showtime.theater?.name}
+          bookingId={booking.id}
+        />
+        <ShareButton
+          title={`${movie.title} at CineView`}
+          text={`I'm seeing ${movie.title} at CineView — join me!`}
+          url={`/movie/${movie.id}`}
+        />
+        <Link
+          href={`/ticket/${booking.id}`}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
+        >
+          🎟️ Wallet ticket
+        </Link>
       </div>
 
       <div className="mt-6 text-center">

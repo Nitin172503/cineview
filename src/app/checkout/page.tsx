@@ -9,13 +9,19 @@ import { CONCESSION_ITEMS } from "@/lib/concessions";
 import { loadBookingDraft, clearBookingDraft } from "@/lib/bookingStore";
 import { Movie, Seat, Showtime } from "@/lib/types";
 import ScreenPreview from "@/components/ScreenPreview";
+import { LoyaltyTier } from "@/lib/loyalty";
+import { PricingAdjustment } from "@/lib/pricing";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
+// Mirrors db/queries.ts's POINTS_PER_DOLLAR -- kept separate since this is a
+// client component and that module pulls in server-only DB code.
+const POINTS_PER_DOLLAR_PREVIEW = 1;
 
 interface ShowtimeResponse {
   movie: Movie;
   showtime: Showtime;
   seats: Seat[];
+  pricing: PricingAdjustment;
 }
 
 export default function CheckoutPage() {
@@ -33,14 +39,23 @@ export default function CheckoutPage() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [checkingPromo, setCheckingPromo] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
+  const [loyaltyTier, setLoyaltyTier] = useState<LoyaltyTier | null>(null);
   const [redeemPoints, setRedeemPoints] = useState(false);
+  const [isGift, setIsGift] = useState(false);
+  const [giftRecipientName, setGiftRecipientName] = useState("");
+  const [giftRecipientEmail, setGiftRecipientEmail] = useState("");
+  const [giftMessage, setGiftMessage] = useState("");
+  const [referralCode, setReferralCode] = useState("");
 
   useEffect(() => {
     if (!session?.user) return;
     fetch("/api/loyalty")
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (body) setLoyaltyPoints(body.points);
+        if (body) {
+          setLoyaltyPoints(body.points);
+          setLoyaltyTier(body.tier);
+        }
       });
   }, [session]);
 
@@ -69,10 +84,12 @@ export default function CheckoutPage() {
     [data, seatIds],
   );
 
-  const subtotal = selectedSeats.reduce(
+  const rawSubtotal = selectedSeats.reduce(
     (sum, s) => sum + SEAT_CLASSES[s.classId].price,
     0,
   );
+  const pricing = data?.pricing;
+  const subtotal = pricing ? Math.round(rawSubtotal * pricing.multiplier) : rawSubtotal;
   const fees = selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = CONCESSION_ITEMS.reduce(
     (sum, item) => sum + item.price * (concessions[item.id] ?? 0),
@@ -164,6 +181,10 @@ export default function CheckoutPage() {
   const { movie, showtime } = data;
 
   async function handlePay() {
+    if (isGift && (!giftRecipientName.trim() || !giftRecipientEmail.trim())) {
+      setError("Enter the recipient's name and email to send a gift");
+      return;
+    }
     setPaying(true);
     setError(null);
     try {
@@ -179,7 +200,11 @@ export default function CheckoutPage() {
             quantity,
           })),
           promoCode: promo?.code,
+          referralCode: referralCode.trim() || undefined,
           pointsToRedeem,
+          giftRecipientName: isGift ? giftRecipientName : undefined,
+          giftRecipientEmail: isGift ? giftRecipientEmail : undefined,
+          giftMessage: isGift ? giftMessage : undefined,
         }),
       });
       const body = await res.json();
@@ -314,6 +339,18 @@ export default function CheckoutPage() {
             )}
             {promoError && <p className="mt-1.5 text-sm text-rose-400">{promoError}</p>}
 
+            <div className="mt-4">
+              <label className="text-xs font-medium text-zinc-500">
+                Referral code (optional)
+              </label>
+              <input
+                value={referralCode}
+                onChange={(e) => setReferralCode(e.target.value)}
+                placeholder="CVABC123"
+                className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm uppercase text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+              />
+            </div>
+
             {loyaltyPoints > 0 && (
               <label className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-700 dark:text-zinc-300">
                 <span>
@@ -326,6 +363,14 @@ export default function CheckoutPage() {
                   className="h-4 w-4"
                 />
               </label>
+            )}
+            {loyaltyTier && (
+              <p className="mt-2 text-xs text-zinc-500">
+                {loyaltyTier.icon} {loyaltyTier.label} members earn {loyaltyTier.multiplier}x
+                points — you&apos;ll earn ~
+                {Math.floor(grandTotal * POINTS_PER_DOLLAR_PREVIEW * loyaltyTier.multiplier)} on
+                this purchase.
+              </p>
             )}
           </div>
 
@@ -342,7 +387,52 @@ export default function CheckoutPage() {
                 className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
               />
             </label>
-            <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-600">
+
+            <label className="mt-4 flex items-center justify-between gap-3 text-sm text-zinc-700 dark:text-zinc-300">
+              <span>🎁 Send this as a gift</span>
+              <input
+                type="checkbox"
+                checked={isGift}
+                onChange={(e) => setIsGift(e.target.checked)}
+                className="h-4 w-4"
+              />
+            </label>
+
+            {isGift && (
+              <div className="mt-3 space-y-3 border-t border-black/10 pt-3 dark:border-white/10">
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Recipient&apos;s name
+                  <input
+                    value={giftRecipientName}
+                    onChange={(e) => setGiftRecipientName(e.target.value)}
+                    placeholder="Sam Rivera"
+                    className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Recipient&apos;s email
+                  <input
+                    type="email"
+                    value={giftRecipientEmail}
+                    onChange={(e) => setGiftRecipientEmail(e.target.value)}
+                    placeholder="sam@example.com"
+                    className="mt-1 w-full rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-sm text-zinc-600 dark:text-zinc-400">
+                  Message (optional)
+                  <textarea
+                    value={giftMessage}
+                    onChange={(e) => setGiftMessage(e.target.value)}
+                    rows={2}
+                    placeholder="Enjoy the movie! 🍿"
+                    className="mt-1 w-full resize-none rounded-lg border border-black/10 bg-white px-3 py-2 text-sm text-zinc-900 outline-none focus:border-rose-400 dark:border-white/10 dark:bg-neutral-950 dark:text-zinc-100"
+                  />
+                </label>
+              </div>
+            )}
+
+            <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-600">
               Payments aren&apos;t wired up yet — confirming creates a real
               booking in the database without charging a card.
             </p>
@@ -367,9 +457,21 @@ export default function CheckoutPage() {
           <div className="rounded-xl border border-black/10 bg-zinc-100 p-5 dark:border-white/10 dark:bg-neutral-900">
             <div className="space-y-1.5 text-sm">
               <Row label="Tickets" value={`$${subtotal}`} />
+              {pricing && pricing.kind !== "none" && (
+                <p
+                  className={`text-xs ${pricing.kind === "surge" ? "text-orange-500 dark:text-orange-400" : "text-emerald-500 dark:text-emerald-400"}`}
+                >
+                  {pricing.label} applied to ticket pricing
+                </p>
+              )}
               <Row label="Convenience fee" value={`$${fees}`} />
               {concessionsTotal > 0 && <Row label="Concessions" value={`$${concessionsTotal}`} />}
               {promoDiscount > 0 && <Row label={`Promo (${promo!.code})`} value={`−$${promoDiscount}`} />}
+              {referralCode.trim() && (
+                <p className="text-xs text-zinc-500">
+                  Referral code applied — $5 off if valid, shown on your confirmation.
+                </p>
+              )}
               {pointsDiscount > 0 && <Row label="Points redeemed" value={`−$${pointsDiscount}`} />}
               <div className="my-2 border-t border-black/10 dark:border-white/10" />
               <Row label="Total" value={`$${grandTotal}`} bold />
@@ -380,7 +482,11 @@ export default function CheckoutPage() {
               disabled={paying}
               className="mt-4 w-full rounded-lg bg-rose-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-rose-400 disabled:cursor-wait disabled:bg-rose-700"
             >
-              {paying ? "Processing…" : `Confirm booking · $${grandTotal}`}
+              {paying
+                ? "Processing…"
+                : isGift
+                  ? `Send gift · $${grandTotal}`
+                  : `Confirm booking · $${grandTotal}`}
             </button>
           </div>
         </div>
