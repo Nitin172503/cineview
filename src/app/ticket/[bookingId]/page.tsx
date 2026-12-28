@@ -31,20 +31,26 @@ export default async function TicketPage({
   return (
     <div className="mx-auto max-w-sm px-4 py-10 sm:px-6">
       <div className="overflow-hidden rounded-3xl border border-black/10 bg-gradient-to-b from-zinc-100 to-white shadow-xl dark:border-white/10 dark:from-neutral-900 dark:to-neutral-950">
-        <div className="relative">
-          <MoviePoster movie={movie} className="rounded-none" />
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">
-              CineView Ticket
+        <p className="px-5 pt-5 text-xs font-semibold uppercase tracking-wider text-rose-400">
+          CineView Ticket
+        </p>
+        <div className="grid grid-cols-[96px_1fr] gap-0 p-5 pt-2 sm:grid-cols-[110px_1fr]">
+          <MoviePoster movie={movie} className="rounded-xl" />
+          <div className="flex flex-col justify-center pl-4">
+            <h1 className="text-lg font-bold leading-tight text-zinc-900 dark:text-zinc-100">
+              {movie.title}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+              {showtime.date} · {showtime.time}
             </p>
-            <h1 className="text-xl font-bold text-white">{movie.title}</h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {showtime.format} · {showtime.hall}
+              {showtime.theater && ` · ${showtime.theater.name}`}
+            </p>
           </div>
         </div>
 
-        <div className="space-y-3 border-b border-dashed border-black/15 p-5 dark:border-white/15">
-          <Detail label="Showtime" value={`${showtime.date} · ${showtime.time}`} />
-          <Detail label="Format" value={`${showtime.format} · ${showtime.hall}`} />
-          {showtime.theater && <Detail label="Theater" value={showtime.theater.name} />}
+        <div className="space-y-3 border-y border-dashed border-black/15 p-5 dark:border-white/15">
           <Detail label="Guest" value={booking.customerName} />
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Seats</p>
