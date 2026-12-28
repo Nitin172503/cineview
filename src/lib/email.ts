@@ -7,6 +7,76 @@ function getResend() {
   return _resend;
 }
 
+// Shared branded shell for every transactional email -- a table-based
+// layout (not flex/grid) so it renders consistently in Outlook as well as
+// Gmail/Apple Mail. `bgcolor` attributes are kept alongside CSS as a
+// fallback for clients that strip gradients/background-image.
+function wrapEmail(params: { preheader: string; bodyHtml: string }): string {
+  return `
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+    <span style="display: none; max-height: 0; overflow: hidden; opacity: 0;">${escapeHtml(params.preheader)}</span>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f4f4f5; padding: 32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 480px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+            <tr>
+              <td bgcolor="#f43f5e" style="background-image: linear-gradient(135deg, #f43f5e, #fbbf24); background-color: #f43f5e; padding: 24px 28px;">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="width: 32px; height: 32px; background-color: rgba(0,0,0,0.25); border-radius: 8px; text-align: center; vertical-align: middle; font-size: 14px; font-weight: 900; color: #ffffff;">
+                      CV
+                    </td>
+                    <td style="padding-left: 10px; font-size: 18px; font-weight: 700; color: #ffffff;">
+                      CineView
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 28px;">
+                ${params.bodyHtml}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 18px 28px; border-top: 1px solid #ececec; font-size: 12px; color: #9a9a9a;">
+                CineView — book your seat, see the show.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+function seatPills(seatIds: string[]): string {
+  return seatIds
+    .map(
+      (id) =>
+        `<span style="display: inline-block; margin: 0 6px 6px 0; padding: 5px 10px; background-color: #fef2f2; color: #e11d48; border-radius: 6px; font-size: 13px; font-weight: 700;">${escapeHtml(id)}</span>`,
+    )
+    .join("");
+}
+
+function ctaButton(href: string, label: string): string {
+  return `<a href="${href}" style="display: inline-block; margin-top: 4px; padding: 12px 22px; background-color: #f43f5e; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 14px;">${escapeHtml(label)}</a>`;
+}
+
+function detailRow(label: string, value: string, bold = false): string {
+  return `<tr>
+    <td style="padding: 6px 0; color: #71717a; font-size: 13px;">${escapeHtml(label)}</td>
+    <td style="padding: 6px 0; text-align: right; font-size: 13px; ${bold ? "font-weight: 700; color: #18181b;" : "color: #3f3f46;"}">${value}</td>
+  </tr>`;
+}
+
 export async function sendBookingConfirmationEmail(params: {
   to: string;
   bookingId: string;
@@ -22,42 +92,44 @@ export async function sendBookingConfirmationEmail(params: {
 }) {
   if (!process.env.RESEND_API_KEY) return;
 
-  const seatList = params.seatIds.join(", ");
   const concessionsRow =
     params.concessions && params.concessions.length > 0
-      ? `<tr>
-          <td style="padding: 8px 0; color: #666;">Concessions</td>
-          <td style="padding: 8px 0; text-align: right;">${escapeHtml(
-            params.concessions.map((c) => `${c.quantity}× ${c.name}`).join(", "),
-          )}</td>
-        </tr>`
+      ? detailRow(
+          "Concessions",
+          escapeHtml(params.concessions.map((c) => `${c.quantity}× ${c.name}`).join(", ")),
+        )
       : "";
+  const ticketLink = `${getSiteUrl()}/ticket/${params.bookingId}`;
+
+  const bodyHtml = `
+    <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Booking confirmed</p>
+    <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">You're all set, ${escapeHtml(params.customerName)}!</h1>
+    <p style="margin: 0 0 20px; font-size: 13px; color: #9a9a9a;">${escapeHtml(params.bookingId)}</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
+      <tr><td>
+        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+        <p style="margin: 0 0 14px; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.format)} · ${escapeHtml(params.hall)}</p>
+        <p style="margin: 0 0 14px;">${seatPills(params.seatIds)}</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top: 1px dashed #d4d4d8; padding-top: 8px;">
+          ${concessionsRow}
+          ${detailRow("Total paid", `$${params.totalPrice}`, true)}
+        </table>
+      </td></tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
+      ${ctaButton(ticketLink, "🎟️ View wallet ticket")}
+    </td></tr></table>
+    <p style="margin: 16px 0 0; font-size: 12px; color: #a1a1aa;">See your full booking anytime under My Bookings.</p>
+  `;
 
   try {
     await getResend().emails.send({
       from: "CineView <onboarding@resend.dev>",
       to: params.to,
       subject: `Your tickets for ${params.movieTitle}`,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
-          <h1 style="font-size: 20px; margin-bottom: 4px;">You're all set, ${escapeHtml(params.customerName)}!</h1>
-          <p style="color: #666; margin-top: 0;">Booking ${escapeHtml(params.bookingId)}</p>
-          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
-          <p style="color: #666; margin: 0 0 16px;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.format)} · ${escapeHtml(params.hall)}</p>
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-            <tr>
-              <td style="padding: 8px 0; color: #666;">Seats</td>
-              <td style="padding: 8px 0; text-align: right;">${escapeHtml(seatList)}</td>
-            </tr>
-            ${concessionsRow}
-            <tr>
-              <td style="padding: 8px 0; color: #666; border-top: 1px solid #e7e7e7;">Total paid</td>
-              <td style="padding: 8px 0; text-align: right; border-top: 1px solid #e7e7e7; font-weight: 600;">$${params.totalPrice}</td>
-            </tr>
-          </table>
-          <p style="color: #666; font-size: 13px; margin-top: 24px;">See your full booking anytime under My Bookings.</p>
-        </div>
-      `,
+      html: wrapEmail({ preheader: `Booking confirmed — ${params.movieTitle}, ${params.date} · ${params.time}`, bodyHtml }),
     });
   } catch (err) {
     console.error("Failed to send booking confirmation email", err);
@@ -75,20 +147,31 @@ export async function sendShowtimeReminderEmail(params: {
 }) {
   if (!process.env.RESEND_API_KEY) return;
 
+  const ticketLink = `${getSiteUrl()}/ticket/${params.bookingId}`;
+  const bodyHtml = `
+    <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Starting soon</p>
+    <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">See you soon, ${escapeHtml(params.customerName)}!</h1>
+    <p style="margin: 0 0 20px; font-size: 13px; color: #9a9a9a;">${escapeHtml(params.bookingId)}</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
+      <tr><td>
+        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.hall)}</p>
+      </td></tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
+      ${ctaButton(ticketLink, "🎟️ View wallet ticket")}
+    </td></tr></table>
+    <p style="margin: 16px 0 0; font-size: 12px; color: #a1a1aa;">Your showtime is coming up soon — grab your seat number before you head out.</p>
+  `;
+
   try {
     await getResend().emails.send({
       from: "CineView <onboarding@resend.dev>",
       to: params.to,
       subject: `Starting soon: ${params.movieTitle}`,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
-          <h1 style="font-size: 20px; margin-bottom: 4px;">See you soon, ${escapeHtml(params.customerName)}!</h1>
-          <p style="color: #666; margin-top: 0;">Booking ${escapeHtml(params.bookingId)}</p>
-          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
-          <p style="color: #666; margin: 0;">${escapeHtml(params.date)} · ${escapeHtml(params.time)} · ${escapeHtml(params.hall)}</p>
-          <p style="color: #666; font-size: 13px; margin-top: 24px;">Your showtime is coming up soon — see your full booking under My Bookings.</p>
-        </div>
-      `,
+      html: wrapEmail({ preheader: `${params.movieTitle} starts soon — ${params.date} · ${params.time}`, bodyHtml }),
     });
   } catch (err) {
     console.error("Failed to send showtime reminder email", err);
@@ -104,19 +187,30 @@ export async function sendWaitlistAvailableEmail(params: {
 }) {
   if (!process.env.RESEND_API_KEY) return;
 
+  const link = `${getSiteUrl()}/`;
+  const bodyHtml = `
+    <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">Good news</p>
+    <h1 style="margin: 0 0 20px; font-size: 22px; color: #18181b;">A seat just opened up!</h1>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
+      <tr><td>
+        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
+      </td></tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td>
+      ${ctaButton(link, "Book it now")}
+    </td></tr></table>
+    <p style="margin: 16px 0 0; font-size: 12px; color: #a1a1aa;">Seats go fast — grab it before it's gone again.</p>
+  `;
+
   try {
     await getResend().emails.send({
       from: "CineView <onboarding@resend.dev>",
       to: params.to,
       subject: `A seat opened up: ${params.movieTitle}`,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
-          <h1 style="font-size: 20px; margin-bottom: 4px;">Good news!</h1>
-          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
-          <p style="color: #666; margin: 0 0 16px;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
-          <p style="color: #666; font-size: 14px;">A seat just opened up for the showtime you were waiting on. Seats go fast, so grab it before it's gone again.</p>
-        </div>
-      `,
+      html: wrapEmail({ preheader: `A seat opened up for ${params.movieTitle}`, bodyHtml }),
     });
   } catch (err) {
     console.error("Failed to send waitlist availability email", err);
@@ -137,24 +231,34 @@ export async function sendGiftTicketEmail(params: {
 
   const link = `${getSiteUrl()}/gift/${params.bookingId}`;
   const messageBlock = params.message
-    ? `<p style="color: #444; font-style: italic; margin: 16px 0; padding: 12px; background: #f6f6f6; border-radius: 8px;">“${escapeHtml(params.message)}”</p>`
+    ? `<p style="margin: 14px 0 0; padding: 12px 14px; background-color: #fafafa; border-left: 3px solid #f43f5e; border-radius: 6px; font-size: 13px; font-style: italic; color: #52525b;">“${escapeHtml(params.message)}”</p>`
     : "";
+
+  const bodyHtml = `
+    <p style="margin: 0 0 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #f43f5e;">🎁 You've got a gift</p>
+    <h1 style="margin: 0 0 4px; font-size: 22px; color: #18181b;">You've got tickets, ${escapeHtml(params.recipientName)}!</h1>
+    <p style="margin: 0 0 20px; font-size: 13px; color: #71717a;">${escapeHtml(params.senderName)} sent you tickets to see:</p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 4px;">
+      <tr><td>
+        <h2 style="margin: 0 0 4px; font-size: 18px; color: #18181b;">${escapeHtml(params.movieTitle)}</h2>
+        <p style="margin: 0; font-size: 13px; color: #71717a;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
+        ${messageBlock}
+      </td></tr>
+    </table>
+
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top: 16px;"><tr><td>
+      ${ctaButton(link, "View your tickets")}
+    </td></tr></table>
+    <p style="margin: 16px 0 0; font-size: 12px; color: #a1a1aa;">No account needed — just open the link above on the day of the show.</p>
+  `;
 
   try {
     await getResend().emails.send({
       from: "CineView <onboarding@resend.dev>",
       to: params.to,
       subject: `${params.senderName} sent you movie tickets!`,
-      html: `
-        <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 480px; margin: 0 auto; color: #191919;">
-          <h1 style="font-size: 20px; margin-bottom: 4px;">You've got tickets, ${escapeHtml(params.recipientName)}!</h1>
-          <p style="color: #666; margin-top: 0;">${escapeHtml(params.senderName)} sent you tickets to see:</p>
-          <h2 style="font-size: 18px; margin-bottom: 4px;">${escapeHtml(params.movieTitle)}</h2>
-          <p style="color: #666; margin: 0 0 16px;">${escapeHtml(params.date)} · ${escapeHtml(params.time)}</p>
-          ${messageBlock}
-          <a href="${link}" style="display: inline-block; margin-top: 8px; padding: 10px 20px; background: #f43f5e; color: #fff; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px;">View your tickets</a>
-        </div>
-      `,
+      html: wrapEmail({ preheader: `${params.senderName} sent you tickets to ${params.movieTitle}`, bodyHtml }),
     });
   } catch (err) {
     console.error("Failed to send gift ticket email", err);
