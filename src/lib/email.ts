@@ -81,9 +81,14 @@ function detailRow(label: string, value: string, bold = false): string {
 // emails -- a poster thumbnail beside the text when one is available, a
 // table layout (not flex) so Outlook renders the two columns correctly.
 function posterCard(posterUrl: string | undefined, innerHtml: string): string {
+  // Routed through our own site's image optimizer instead of hotlinking
+  // TMDB directly -- some email image proxies (Gmail's included) fetch
+  // remote images from different IPs/user agents than a normal browser,
+  // and a third-party CDN's hotlink policy toward those isn't something
+  // we control. Serving it from our own domain avoids that entirely.
   const posterCell = posterUrl
     ? `<td style="width: 64px; vertical-align: top; padding-right: 14px;">
-        <img src="${escapeHtml(posterUrl)}" width="64" height="96" alt="" style="width: 64px; height: 96px; object-fit: cover; border-radius: 8px; display: block;" />
+        <img src="${getSiteUrl()}/_next/image?url=${encodeURIComponent(posterUrl)}&w=128&q=75" width="64" height="96" alt="" style="width: 64px; height: 96px; object-fit: cover; border-radius: 8px; display: block;" />
       </td>`
     : "";
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafafa; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
