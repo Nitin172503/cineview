@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getWaitlistNotifications, markWaitlistNotified, createNotification } from "@/db/queries";
 import { sendWaitlistAvailableEmail } from "@/lib/email";
+import { sendPushToUser } from "@/lib/push";
 
 // Invoked on a schedule (see vercel.json) -- a public path, so it only does
 // anything for a caller holding CRON_SECRET.
@@ -28,6 +29,11 @@ export async function GET(request: NextRequest) {
       title: "A seat opened up",
       body: `${row.movieTitle} (${row.showtime.date} · ${row.showtime.time}) has availability again.`,
       link: `/movie/${row.showtime.movieId}`,
+    });
+    await sendPushToUser(row.userId, {
+      title: "A seat just opened up 🎟️",
+      body: `${row.movieTitle} — ${row.showtime.date} · ${row.showtime.time}`,
+      url: `/movie/${row.showtime.movieId}`,
     });
     await markWaitlistNotified(row.showtimeId, row.userId);
     sent++;

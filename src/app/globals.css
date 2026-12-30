@@ -32,3 +32,14 @@ body {
 .dark * {
   scrollbar-color: #3f3f46 #0b0c10;
 }
+
+/* Many interactive elements use `outline-none` to drop the default focus
+   ring in favor of a border/ring color change on focus, but plenty of
+   others (seat buttons, nav links, chips) don't replace it with anything --
+   leaving keyboard users with no visible focus indicator at all. This
+   applies one everywhere, only for keyboard focus (`:focus-visible`), so a
+   mouse click never shows it but Tab always does. */
+:focus-visible {
+  outline: 2px solid #f43f5e;
+  outline-offset: 2px;
+}

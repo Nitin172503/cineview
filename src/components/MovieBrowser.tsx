@@ -31,6 +31,7 @@ export default function MovieBrowser({
   const [sort, setSort] = useState<SortOption>("default");
   const { data: session } = authClient.useSession();
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const [bookedMovieIds, setBookedMovieIds] = useState<Set<string>>(new Set());
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,6 +40,15 @@ export default function MovieBrowser({
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
         if (body) setFavoriteIds(new Set(body.movieIds));
+      });
+    // Booking history is a stronger "this person likes these genres" signal
+    // than a watchlist add -- feeds the same recommendation scoring below,
+    // weighted higher.
+    fetch("/api/bookings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { bookings?: { movie?: { id: string } }[] } | null) => {
+        if (!body?.bookings) return;
+        setBookedMovieIds(new Set(body.bookings.map((b) => b.movie?.id).filter((id): id is string => Boolean(id))));
       });
   }, [session]);
 
@@ -85,32 +95,47 @@ export default function MovieBrowser({
     return movies.filter((m) => m.title.toLowerCase().includes(q)).slice(0, 5);
   }, [query, movies]);
 
-  // "Recommended for you": score movies by genre overlap with the signed-in
-  // user's favorites, excluding titles already favorited. Falls back to
-  // top-rated/most-booked when there's no favorites signal yet (or signed
-  // out), so the rail is never just empty.
+  // Genre weights built from both signals: a booking counts for more than a
+  // watchlist add, since actually paying to watch something is the stronger
+  // "this person likes this genre" signal.
+  const likedGenreWeights = useMemo(() => {
+    const weights = new Map<string, number>();
+    for (const m of movies) {
+      if (favoriteIds.has(m.id)) {
+        for (const g of m.genre) weights.set(g, (weights.get(g) ?? 0) + 1);
+      }
+      if (bookedMovieIds.has(m.id)) {
+        for (const g of m.genre) weights.set(g, (weights.get(g) ?? 0) + 2);
+      }
+    }
+    return weights;
+  }, [movies, favoriteIds, bookedMovieIds]);
+
+  const hasPersonalizationSignal = likedGenreWeights.size > 0;
+
+  function personalizationScore(movie: Movie): number {
+    return movie.genre.reduce((sum, g) => sum + (likedGenreWeights.get(g) ?? 0), 0);
+  }
+
+  // "Recommended for you": score every movie by genre overlap with the
+  // signed-in user's favorites + booking history, excluding titles already
+  // favorited or booked. Falls back to top-rated/most-booked when there's no
+  // signal yet (or signed out), so the rail is never just empty.
   const recommended = useMemo(() => {
-    if (favoriteIds.size === 0) {
+    if (!hasPersonalizationSignal) {
       return [...movies]
         .sort((a, b) => (b.avgRating ?? 0) - (a.avgRating ?? 0) || (todayCounts[b.id] ?? 0) - (todayCounts[a.id] ?? 0))
         .slice(0, 8);
     }
-    const likedGenres = new Map<string, number>();
-    for (const m of movies) {
-      if (!favoriteIds.has(m.id)) continue;
-      for (const g of m.genre) likedGenres.set(g, (likedGenres.get(g) ?? 0) + 1);
-    }
     return movies
-      .filter((m) => !favoriteIds.has(m.id))
-      .map((m) => ({
-        movie: m,
-        score: m.genre.reduce((sum, g) => sum + (likedGenres.get(g) ?? 0), 0),
-      }))
+      .filter((m) => !favoriteIds.has(m.id) && !bookedMovieIds.has(m.id))
+      .map((m) => ({ movie: m, score: personalizationScore(m) }))
       .filter((m) => m.score > 0)
       .sort((a, b) => b.score - a.score || (b.movie.avgRating ?? 0) - (a.movie.avgRating ?? 0))
       .slice(0, 8)
       .map((m) => m.movie);
-  }, [movies, favoriteIds, todayCounts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [movies, favoriteIds, bookedMovieIds, hasPersonalizationSignal, todayCounts]);
 
   const filtered = movies.filter((movie) => {
     const matchesQuery = movie.title.toLowerCase().includes(query.trim().toLowerCase());
@@ -129,16 +154,25 @@ export default function MovieBrowser({
       case "trending":
         return list.sort((a, b) => (todayCounts[b.id] ?? 0) - (todayCounts[a.id] ?? 0));
       default:
-        return list;
+        // Personalized homepage ordering: nudge genre matches toward the
+        // front of "Now Showing" rather than leaving it a flat catalog
+        // order. Stable otherwise -- movies tied on score (including
+        // everyone when there's no signal yet) keep their original order.
+        if (!hasPersonalizationSignal) return list;
+        return list
+          .map((movie, index) => ({ movie, index, score: personalizationScore(movie) }))
+          .sort((a, b) => b.score - a.score || a.index - b.index)
+          .map((entry) => entry.movie);
     }
-  }, [filtered, sort, todayCounts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered, sort, todayCounts, hasPersonalizationSignal, likedGenreWeights]);
 
   return (
     <div>
       {recommended.length > 0 && (
         <div className="mb-8">
           <h2 className="mb-3 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            {favoriteIds.size > 0 ? "Recommended for you" : "Trending now"}
+            {hasPersonalizationSignal ? "Recommended for you" : "Trending now"}
           </h2>
           <div className="flex gap-4 overflow-x-auto pb-2">
             {recommended.map((movie) => (

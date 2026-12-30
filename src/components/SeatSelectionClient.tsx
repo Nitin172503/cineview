@@ -29,6 +29,7 @@ export default function SeatSelectionClient({
   const showToast = useToast();
   const { data: session } = authClient.useSession();
   const [seats, setSeats] = useState(initialSeats);
+  const [viewerCount, setViewerCount] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const selectedIdsRef = useRef<string[]>([]);
   const [onWaitlist, setOnWaitlist] = useState(false);
@@ -53,7 +54,7 @@ export default function SeatSelectionClient({
     const interval = setInterval(() => {
       fetch(`/api/showtimes/${showtime.id}`)
         .then((res) => (res.ok ? res.json() : null))
-        .then((body: { seats: Seat[] } | null) => {
+        .then((body: { seats: Seat[]; viewerCount?: number } | null) => {
           if (!body) return;
           // Never let a poll show one of our own selected seats as "held" --
           // the server already excludes our holder id, but a selection made
@@ -65,6 +66,7 @@ export default function SeatSelectionClient({
                 : s,
             ),
           );
+          setViewerCount(body.viewerCount ?? 0);
         })
         .catch(() => {});
     }, POLL_MS);
@@ -182,6 +184,15 @@ export default function SeatSelectionClient({
             {showtime.theater && ` · ${showtime.theater.name}`}
           </p>
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">Choose your seats</h1>
+          {viewerCount > 0 && (
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              </span>
+              {viewerCount} {viewerCount === 1 ? "person is" : "people are"} viewing this showtime right now
+            </p>
+          )}
         </div>
         <button
           type="button"

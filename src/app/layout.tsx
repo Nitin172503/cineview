@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import ToastProvider from "@/components/ui/ToastProvider";
 import ConfirmProvider from "@/components/ui/ConfirmProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import { getSiteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,6 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getSiteUrl()),
   title: "CineView — Book your seat, see the show",
   description:
     "Movie ticketing with a live visual preview of your seat and the view you'll actually get.",

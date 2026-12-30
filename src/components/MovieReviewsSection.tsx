@@ -47,7 +47,15 @@ export default function MovieReviewsSection({ movieId }: { movieId: string }) {
           {reviews.map((r) => (
             <li key={r.userId} className="border-t border-black/10 pt-4 dark:border-white/10">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{r.customerName}</p>
+                <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  {r.customerName}
+                  <span
+                    title="This reviewer has a confirmed booking for this movie"
+                    className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400"
+                  >
+                    ✓ Verified ticket
+                  </span>
+                </p>
                 <span className="text-amber-400">{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>
               </div>
               {r.comment && (

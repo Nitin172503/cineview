@@ -11,8 +11,10 @@ import { auth } from "@/lib/auth/server";
 import MoviePoster from "@/components/MoviePoster";
 import ShowtimePicker from "@/components/ShowtimePicker";
 import MovieReviewsSection from "@/components/MovieReviewsSection";
+import MovieDiscussion from "@/components/MovieDiscussion";
 import FavoriteToggle from "@/components/FavoriteToggle";
 import ShareButton from "@/components/ShareButton";
+import { getSiteUrl } from "@/lib/site";
 
 // The whole page depends on the route's `id` param, so there's no static
 // shell worth prerendering ahead of it.
@@ -63,8 +65,34 @@ export default async function MoviePage({
     getSimilarMovies(movie.id),
   ]);
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Movie",
+    name: movie.title,
+    description: movie.synopsis,
+    image: movie.posterUrl,
+    genre: movie.genre,
+    contentRating: movie.rating,
+    url: `${getSiteUrl()}/movie/${movie.id}`,
+    ...(movie.avgRating !== undefined && movie.reviewCount
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: movie.avgRating,
+            reviewCount: movie.reviewCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="grid gap-8 sm:grid-cols-[220px_1fr]">
         <MoviePoster movie={movie} className="ring-1 ring-black/10 dark:ring-white/10" />
 
@@ -117,6 +145,7 @@ export default async function MoviePage({
           />
 
           <MovieReviewsSection movieId={movie.id} />
+          <MovieDiscussion movieId={movie.id} />
         </div>
       </div>
 

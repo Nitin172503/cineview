@@ -4,6 +4,7 @@ import {
   getShowtimeById,
   getBookedSeatIds,
   getActiveHeldSeatIds,
+  getActiveViewerCount,
 } from "@/db/queries";
 import { generateSeatMap, applyBookedSeats, applyHeldSeats, TOTAL_SEATS } from "@/lib/seatLayout";
 import { getOrCreateHoldToken } from "@/lib/holdToken";
@@ -27,9 +28,10 @@ export async function GET(
 
   const showtime = movie.showtimes.find((s) => s.id === showtimeId)!;
   const holderId = await getOrCreateHoldToken();
-  const [bookedSeatIds, heldSeatIds] = await Promise.all([
+  const [bookedSeatIds, heldSeatIds, viewerCount] = await Promise.all([
     getBookedSeatIds(showtimeId),
     getActiveHeldSeatIds(showtimeId, holderId),
+    getActiveViewerCount(showtimeId, holderId),
   ]);
   const seats = applyHeldSeats(
     applyBookedSeats(generateSeatMap(), bookedSeatIds),
@@ -41,5 +43,5 @@ export async function GET(
     occupancyRatio: bookedSeatIds.length / TOTAL_SEATS,
   });
 
-  return NextResponse.json({ movie, showtime, seats, pricing });
+  return NextResponse.json({ movie, showtime, seats, pricing, viewerCount });
 }

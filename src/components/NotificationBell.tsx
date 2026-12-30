@@ -3,6 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
+import {
+  isPushSupported,
+  getPushSubscriptionState,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from "@/lib/pushClient";
+import { useToast } from "@/components/ui/ToastProvider";
 
 interface Notification {
   id: string;
@@ -19,14 +26,43 @@ const TYPE_ICON: Record<string, string> = {
   referral: "🎉",
   tier_upgrade: "⭐",
   booking: "🎬",
+  friend_request: "👋",
+  friend_accepted: "🤝",
 };
 
 export default function NotificationBell() {
   const { data: session } = authClient.useSession();
+  const showToast = useToast();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pushState, setPushState] = useState<"subscribed" | "unsubscribed" | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!session?.user || !isPushSupported()) return;
+    getPushSubscriptionState().then(setPushState).catch(() => {});
+  }, [session]);
+
+  async function handleTogglePush() {
+    setPushBusy(true);
+    try {
+      if (pushState === "subscribed") {
+        await unsubscribeFromPush();
+        setPushState("unsubscribed");
+        showToast("Push notifications turned off");
+      } else {
+        await subscribeToPush();
+        setPushState("subscribed");
+        showToast("Push notifications enabled");
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Couldn't update push notifications", "error");
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   function load() {
     fetch("/api/notifications")
@@ -121,6 +157,27 @@ export default function NotificationBell() {
               </button>
             )}
           </div>
+          {pushState !== null && (
+            <button
+              type="button"
+              onClick={handleTogglePush}
+              disabled={pushBusy}
+              className="flex w-full items-center justify-between border-b border-black/5 px-4 py-2 text-xs text-zinc-500 hover:bg-black/5 disabled:opacity-60 dark:border-white/5 dark:hover:bg-white/5"
+            >
+              <span>🔔 Push notifications on this device</span>
+              <span
+                className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
+                  pushState === "subscribed" ? "bg-rose-500" : "bg-zinc-300 dark:bg-neutral-700"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-transform ${
+                    pushState === "subscribed" ? "translate-x-3.5" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+            </button>
+          )}
           <div className="max-h-96 overflow-y-auto">
             {notifications.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-zinc-500">

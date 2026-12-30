@@ -90,6 +90,8 @@ export default function SeatMap({
                                   <button
                                     type="button"
                                     title={`${seat.id} · ${cls.label}${seat.accessible ? " · wheelchair accessible" : ""}${isBooked ? " · booked" : isHeld ? " · someone else is deciding on this seat" : ""}${nearAc ? " · near AC vent" : ""}`}
+                                    aria-label={`Seat ${seat.id}, ${cls.label}, $${cls.price}${seat.accessible ? ", wheelchair accessible" : ""}${isBooked ? ", booked" : isHeld ? ", someone else is deciding on this seat" : isSelected ? ", selected" : ", available"}`}
+                                    aria-pressed={isSelected}
                                     disabled={disabled}
                                     onClick={() => onToggle(seat)}
                                     className={[

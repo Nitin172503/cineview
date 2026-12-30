@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Movie } from "@/lib/types";
 
 export default function TrailerModal({
@@ -10,19 +10,32 @@ export default function TrailerModal({
   movie: Movie | null;
   onClose: () => void;
 }) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<Element | null>(null);
+
   useEffect(() => {
     if (!movie) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    // Move focus into the dialog, and give it back to whatever opened it on
+    // close -- screen-reader and keyboard users shouldn't lose their place.
+    triggerRef.current = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (triggerRef.current instanceof HTMLElement) triggerRef.current.focus();
+    };
   }, [movie, onClose]);
 
   if (!movie || !movie.trailerKey) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${movie.title} trailer`}
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
@@ -33,6 +46,7 @@ export default function TrailerModal({
         <div className="flex items-center justify-between px-4 py-2.5">
           <p className="truncate text-sm font-medium text-white">{movie.title} — Trailer</p>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close"

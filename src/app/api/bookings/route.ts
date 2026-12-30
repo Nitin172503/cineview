@@ -16,7 +16,10 @@ import {
   resolveReferralCode,
   hasAnyBooking,
   REFERRAL_DISCOUNT,
+  REFERRAL_BONUS_POINTS,
   createNotification,
+  hasFeeWaiverAvailable,
+  markFeeWaiverUsed,
 } from "@/db/queries";
 import { generateSeatMap, TOTAL_SEATS } from "@/lib/seatLayout";
 import { SEAT_CLASSES } from "@/lib/seatClasses";
@@ -24,6 +27,7 @@ import { CONCESSION_ITEMS_BY_ID } from "@/lib/concessions";
 import { sendBookingConfirmationEmail, sendGiftTicketEmail } from "@/lib/email";
 import { getLoyaltyTier } from "@/lib/loyalty";
 import { getPricingAdjustment } from "@/lib/pricing";
+import { sendPushToUser } from "@/lib/push";
 
 const CONVENIENCE_FEE_PER_SEAT = 2;
 const MAX_SEATS = 8;
@@ -156,7 +160,15 @@ export async function POST(request: NextRequest) {
   const pricing = getPricingAdjustment({ date: showtimeRow.date, occupancyRatio });
   const subtotal = Math.round(rawSubtotal * pricing.multiplier);
 
-  const fees = seatIds.length * CONVENIENCE_FEE_PER_SEAT;
+  // Tier is fetched once, up front, from lifetime points as they stand
+  // *before* this booking -- used both for the Gold fee waiver below and
+  // for the points-earned multiplier further down.
+  const { lifetimePoints } = await getLoyaltyAccount(session.user.id);
+  const tier = getLoyaltyTier(lifetimePoints);
+  const feeWaiverApplies =
+    tier.id === "gold" && (await hasFeeWaiverAvailable(session.user.id));
+
+  const fees = feeWaiverApplies ? 0 : seatIds.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = validConcessions.reduce((sum, c) => sum + c.price * c.quantity, 0);
   const preDiscountTotal = subtotal + fees + concessionsTotal;
 
@@ -218,8 +230,6 @@ export async function POST(request: NextRequest) {
   // Multiplier is based on the tier the user is in *before* this booking, so
   // the booking that crosses a threshold earns at the old rate (the new rate
   // applies starting next purchase).
-  const { lifetimePoints } = await getLoyaltyAccount(session.user.id);
-  const tier = getLoyaltyTier(lifetimePoints);
   const pointsEarned = Math.floor(totalPrice * POINTS_PER_DOLLAR * tier.multiplier);
   const newTier = getLoyaltyTier(lifetimePoints + pointsEarned);
 
@@ -242,6 +252,18 @@ export async function POST(request: NextRequest) {
       referrerUserId,
     });
 
+    if (feeWaiverApplies) {
+      void markFeeWaiverUsed(session.user.id);
+    }
+
+    if (referrerUserId) {
+      void sendPushToUser(referrerUserId, {
+        title: "Referral credit earned 🎉",
+        body: `${name} just booked using your referral code — you earned ${REFERRAL_BONUS_POINTS} points.`,
+        url: "/referrals",
+      });
+    }
+
     if (newTier.id !== tier.id) {
       void createNotification({
         userId: session.user.id,
@@ -249,6 +271,11 @@ export async function POST(request: NextRequest) {
         title: `Welcome to ${newTier.label}`,
         body: `You've reached ${newTier.icon} ${newTier.label} status — you now earn ${newTier.multiplier}x points on every booking.`,
         link: "/loyalty",
+      });
+      void sendPushToUser(session.user.id, {
+        title: `Welcome to ${newTier.label} ${newTier.icon}`,
+        body: `You now earn ${newTier.multiplier}x points on every booking.`,
+        url: "/loyalty",
       });
     }
     void createNotification({

@@ -1,4 +1,4 @@
-import { eq, and, gt, gte, lte, isNull, inArray, ne, sql } from "drizzle-orm";
+import { eq, and, or, gt, gte, lte, isNull, inArray, ne, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "./index";
 import {
@@ -18,6 +18,9 @@ import {
   notifications,
   referralCodes,
   referralRedemptions,
+  pushSubscriptions,
+  friendships,
+  movieComments,
 } from "./schema";
 import type { Movie, Showtime, Theater } from "@/lib/types";
 import { TOTAL_SEATS } from "@/lib/seatLayout";
@@ -657,6 +660,26 @@ export async function getActiveHeldSeatIds(
   return rows.map((r) => r.seatId);
 }
 
+// Distinct other shoppers currently holding at least one seat on this
+// showtime -- powers the "N people viewing this showtime" live indicator.
+export async function getActiveViewerCount(
+  showtimeId: string,
+  excludeHolderId: string,
+): Promise<number> {
+  const db = getDb();
+  const [row] = await db
+    .select({ count: sql<string>`count(distinct ${seatHolds.holderId})` })
+    .from(seatHolds)
+    .where(
+      and(
+        eq(seatHolds.showtimeId, showtimeId),
+        ne(seatHolds.holderId, excludeHolderId),
+        gt(seatHolds.expiresAt, new Date()),
+      ),
+    );
+  return Number(row?.count ?? 0);
+}
+
 // Replaces holderId's full set of held seats for this showtime with
 // exactly `seatIds` (dropping any not in the new set, refreshing the TTL on
 // the rest) -- so the client can just POST its current selection on every
@@ -1230,4 +1253,213 @@ export async function getReferralStats(userId: string): Promise<{
     .where(eq(referralRedemptions.referrerUserId, userId));
   const redemptions = Number(row?.count ?? 0);
   return { code, redemptions, pointsEarned: redemptions * REFERRAL_BONUS_POINTS };
+}
+
+// --- Gold member fee waiver -------------------------------------------------
+// One free convenience fee per calendar month, tracked as the "YYYY-MM" it
+// was last spent on loyaltyAccounts.feeWaiverUsedMonth. Tier eligibility
+// (Gold only) is checked by the caller, which already has the tier at hand.
+function currentMonthKey(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+export async function hasFeeWaiverAvailable(userId: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ feeWaiverUsedMonth: loyaltyAccounts.feeWaiverUsedMonth })
+    .from(loyaltyAccounts)
+    .where(eq(loyaltyAccounts.userId, userId));
+  return row?.feeWaiverUsedMonth !== currentMonthKey();
+}
+
+export async function markFeeWaiverUsed(userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(loyaltyAccounts)
+    .values({ userId, feeWaiverUsedMonth: currentMonthKey() })
+    .onConflictDoUpdate({
+      target: loyaltyAccounts.userId,
+      set: { feeWaiverUsedMonth: currentMonthKey() },
+    });
+}
+
+// --- User lookup (neon_auth) -------------------------------------------------
+// Both read straight out of neon_auth (Managed Better Auth's own schema,
+// see getUserEmail above) since there's no live session for another user to
+// read their name/email from.
+export async function getUserIdByEmail(email: string): Promise<string | null> {
+  const db = getDb();
+  const rows = await db.execute<{ id: string }>(
+    sql`select id::text as id from neon_auth."user" where lower(email) = lower(${email.trim()}) limit 1`,
+  );
+  return rows.rows[0]?.id ?? null;
+}
+
+export async function getUserInfo(
+  userId: string,
+): Promise<{ name: string; email: string } | null> {
+  const db = getDb();
+  const rows = await db.execute<{ name: string; email: string }>(
+    sql`select name, email from neon_auth."user" where id::text = ${userId} limit 1`,
+  );
+  return rows.rows[0] ?? null;
+}
+
+// --- Push notifications ------------------------------------------------------
+export async function savePushSubscription(
+  userId: string,
+  sub: { endpoint: string; p256dh: string; auth: string },
+): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(pushSubscriptions)
+    .values({ endpoint: sub.endpoint, userId, p256dh: sub.p256dh, auth: sub.auth })
+    .onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: { userId, p256dh: sub.p256dh, auth: sub.auth },
+    });
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<void> {
+  const db = getDb();
+  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
+}
+
+export async function getPushSubscriptionsForUser(userId: string) {
+  const db = getDb();
+  return db.select().from(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+}
+
+// --- Friends ------------------------------------------------------------
+export class AlreadyFriendsOrPendingError extends Error {
+  constructor() {
+    super("You've already sent a request, or you're already friends.");
+    this.name = "AlreadyFriendsOrPendingError";
+  }
+}
+
+// Directed insert (requester -> addressee). The primary key on
+// (requesterId, addresseeId) means sending the same request twice is a
+// conflict, but it doesn't by itself catch the reverse direction (addressee
+// already requested requester) -- callers check `areFriends`/pending state
+// first via listFriends/listPendingFriendRequests before offering "Add".
+export async function sendFriendRequest(
+  requesterId: string,
+  addresseeId: string,
+): Promise<void> {
+  const db = getDb();
+  const existing = await db
+    .select()
+    .from(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, requesterId), eq(friendships.addresseeId, addresseeId)),
+        and(eq(friendships.requesterId, addresseeId), eq(friendships.addresseeId, requesterId)),
+      ),
+    );
+  if (existing.length > 0) throw new AlreadyFriendsOrPendingError();
+  await db.insert(friendships).values({ requesterId, addresseeId, status: "pending" });
+}
+
+// `actingUserId` must be the addressee -- only the person who received a
+// request can accept or decline it.
+export async function respondToFriendRequest(
+  requesterId: string,
+  actingUserId: string,
+  accept: boolean,
+): Promise<void> {
+  const db = getDb();
+  if (accept) {
+    await db
+      .update(friendships)
+      .set({ status: "accepted" })
+      .where(
+        and(
+          eq(friendships.requesterId, requesterId),
+          eq(friendships.addresseeId, actingUserId),
+        ),
+      );
+  } else {
+    await db
+      .delete(friendships)
+      .where(
+        and(
+          eq(friendships.requesterId, requesterId),
+          eq(friendships.addresseeId, actingUserId),
+        ),
+      );
+  }
+}
+
+export async function removeFriend(userId: string, friendId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .delete(friendships)
+    .where(
+      or(
+        and(eq(friendships.requesterId, userId), eq(friendships.addresseeId, friendId)),
+        and(eq(friendships.requesterId, friendId), eq(friendships.addresseeId, userId)),
+      ),
+    );
+}
+
+export async function listFriendIds(userId: string): Promise<string[]> {
+  const db = getDb();
+  const rows = await db
+    .select({ requesterId: friendships.requesterId, addresseeId: friendships.addresseeId })
+    .from(friendships)
+    .where(
+      and(
+        eq(friendships.status, "accepted"),
+        or(eq(friendships.requesterId, userId), eq(friendships.addresseeId, userId)),
+      ),
+    );
+  return rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId));
+}
+
+// Incoming requests still awaiting this user's response.
+export async function listPendingFriendRequests(userId: string) {
+  const db = getDb();
+  return db
+    .select({ requesterId: friendships.requesterId, createdAt: friendships.createdAt })
+    .from(friendships)
+    .where(and(eq(friendships.addresseeId, userId), eq(friendships.status, "pending")));
+}
+
+export async function listSentFriendRequests(userId: string) {
+  const db = getDb();
+  return db
+    .select({ addresseeId: friendships.addresseeId, createdAt: friendships.createdAt })
+    .from(friendships)
+    .where(and(eq(friendships.requesterId, userId), eq(friendships.status, "pending")));
+}
+
+// --- Movie club discussion ------------------------------------------------
+export async function createMovieComment(input: {
+  movieId: string;
+  userId: string;
+  customerName: string;
+  body: string;
+}): Promise<void> {
+  const db = getDb();
+  await db.insert(movieComments).values({
+    id: `MC-${Math.random().toString(36).slice(2, 10)}`,
+    ...input,
+  });
+}
+
+export async function listMovieComments(movieId: string) {
+  const db = getDb();
+  return db
+    .select()
+    .from(movieComments)
+    .where(eq(movieComments.movieId, movieId))
+    .orderBy(sql`${movieComments.createdAt} desc`);
+}
+
+export async function deleteMovieComment(id: string, userId: string): Promise<void> {
+  const db = getDb();
+  await db
+    .delete(movieComments)
+    .where(and(eq(movieComments.id, id), eq(movieComments.userId, userId)));
 }

@@ -155,6 +155,10 @@ export const loyaltyAccounts = pgTable("loyalty_accounts", {
   userId: text("user_id").primaryKey(),
   points: integer("points").notNull().default(0),
   lifetimePoints: integer("lifetime_points").notNull().default(0),
+  // "YYYY-MM" of the last calendar month a Gold member's free convenience-fee
+  // waiver was spent, so the checkout can tell whether this month's is still
+  // available without a separate ledger table.
+  feeWaiverUsedMonth: text("fee_waiver_used_month"),
 });
 
 export const promoCodes = pgTable("promo_codes", {
@@ -241,6 +245,51 @@ export const referralRedemptions = pgTable("referral_redemptions", {
   referrerUserId: text("referrer_user_id").notNull(),
   bookingId: text("booking_id").notNull(),
   creditedAt: timestamp("credited_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// A browser push subscription, one row per device/browser a user has
+// enabled notifications on. `endpoint` (the push service URL) is unique per
+// subscription and doubles as its natural key.
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  endpoint: text("endpoint").primaryKey(),
+  userId: text("user_id").notNull(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// A friend connection between two users. Symmetric once accepted, but
+// stored as a single directed row (requester -> addressee) so a pending
+// request has a clear sender; queries check both id columns to read it from
+// either side. The primary key also stops someone sending a second request
+// to the same person.
+export const friendships = pgTable(
+  "friendships",
+  {
+    requesterId: text("requester_id").notNull(),
+    addresseeId: text("addressee_id").notNull(),
+    status: text("status").notNull().default("pending"), // "pending" | "accepted"
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.requesterId, table.addresseeId] })],
+);
+
+// A flat discussion post on a movie's page ("movie club") -- unlike reviews,
+// posting here needs no past booking, so anyone signed in can join the
+// conversation before or after watching.
+export const movieComments = pgTable("movie_comments", {
+  id: text("id").primaryKey(),
+  movieId: text("movie_id").notNull(),
+  userId: text("user_id").notNull(),
+  customerName: text("customer_name").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });

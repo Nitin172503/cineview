@@ -40,6 +40,7 @@ export default function CheckoutPage() {
   const [checkingPromo, setCheckingPromo] = useState(false);
   const [loyaltyPoints, setLoyaltyPoints] = useState(0);
   const [loyaltyTier, setLoyaltyTier] = useState<LoyaltyTier | null>(null);
+  const [feeWaiverAvailable, setFeeWaiverAvailable] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState(false);
   const [isGift, setIsGift] = useState(false);
   const [giftRecipientName, setGiftRecipientName] = useState("");
@@ -55,6 +56,7 @@ export default function CheckoutPage() {
         if (body) {
           setLoyaltyPoints(body.points);
           setLoyaltyTier(body.tier);
+          setFeeWaiverAvailable(Boolean(body.feeWaiverAvailable));
         }
       });
   }, [session]);
@@ -90,7 +92,7 @@ export default function CheckoutPage() {
   );
   const pricing = data?.pricing;
   const subtotal = pricing ? Math.round(rawSubtotal * pricing.multiplier) : rawSubtotal;
-  const fees = selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
+  const fees = feeWaiverAvailable ? 0 : selectedSeats.length * CONVENIENCE_FEE_PER_SEAT;
   const concessionsTotal = CONCESSION_ITEMS.reduce(
     (sum, item) => sum + item.price * (concessions[item.id] ?? 0),
     0,
@@ -465,6 +467,11 @@ export default function CheckoutPage() {
                 </p>
               )}
               <Row label="Convenience fee" value={`$${fees}`} />
+              {feeWaiverAvailable && (
+                <p className="text-xs text-amber-500 dark:text-amber-400">
+                  🥇 Gold perk: this month&apos;s convenience fee is on us
+                </p>
+              )}
               {concessionsTotal > 0 && <Row label="Concessions" value={`$${concessionsTotal}`} />}
               {promoDiscount > 0 && <Row label={`Promo (${promo!.code})`} value={`−$${promoDiscount}`} />}
               {referralCode.trim() && (

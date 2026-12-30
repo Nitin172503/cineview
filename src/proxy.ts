@@ -22,6 +22,8 @@ export default auth.middleware({
     "/manifest.json",
     "/sw.js",
     "/icons",
+    "/sitemap.xml",
+    "/robots.txt",
   ],
 });
 

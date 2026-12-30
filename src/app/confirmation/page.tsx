@@ -9,6 +9,7 @@ import ScreenPreview from "@/components/ScreenPreview";
 import MoviePoster from "@/components/MoviePoster";
 import AddToCalendar from "@/components/AddToCalendar";
 import ShareButton from "@/components/ShareButton";
+import SplitCostButton from "@/components/SplitCostButton";
 
 interface BookingResponse {
   booking: {
@@ -174,6 +175,9 @@ function ConfirmationContent() {
           text={`I'm seeing ${movie.title} at CineView — join me!`}
           url={`/movie/${movie.id}`}
         />
+        {seats.length > 1 && (
+          <SplitCostButton movieTitle={movie.title} totalPrice={booking.totalPrice} />
+        )}
         <Link
           href={`/ticket/${booking.id}`}
           className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-black/30 dark:border-white/10 dark:text-zinc-300 dark:hover:border-white/30"
